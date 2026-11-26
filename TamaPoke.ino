@@ -9,6 +9,7 @@
 //
 // Los sprites y la tabla de especies se generan con tools/sprites.py (emit).
 
+#include "paint_types.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include "Arduino_GFX_Library.h"
@@ -1955,8 +1956,6 @@ void onTap(int16_t x, int16_t y) {
           break;
         case 10:
           paintOpen = true;
-          paintDialog = 0;
-          paintColorMenu = false;
           paintLoadAtEntry();
           break;
         default: break;                                           // CLOSE
@@ -5442,12 +5441,6 @@ void drawMenu() {
 // ---------- PAINT: standalone drawing screen ----------
 #define PAINT_MAX_STROKES 160
 #define PAINT_MAX_SEGMENTS 1200
-struct PaintStroke { uint16_t first, count; };
-struct PaintSegment {
-  int16_t x0, y0, x1, y1;
-  uint16_t color;
-  uint8_t width, tool;
-};
 static_assert(sizeof(PaintStroke) == 4, "paint stroke file format");
 static_assert(sizeof(PaintSegment) == 12, "paint segment file format");
 static PaintStroke paintStrokes[PAINT_MAX_STROKES];
@@ -5828,7 +5821,7 @@ void renderPaint() {
   if (paintDirty) paintDrawScreen();
 }
 
-void paintLoadAtEntry() { paintLoad(); paintDirty = true; }
+void paintLoadAtEntry() { paintDialog = 0; paintColorMenu = false; paintLoad(); paintDirty = true; }
 
 // ---------- training submenu (5th icon) ----------
 
