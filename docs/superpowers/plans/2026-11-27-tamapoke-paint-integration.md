@@ -3,6 +3,7 @@
 ## Repository and baseline
 
 - Repository: `gnarlyleechg/TamaPoked`.
+- Existing checkout at assignment start: `codex/tamapoke-recovery-migration-2026-11-27` at `b3d681175f2ac8521c7f0a7b17d06492f875c12f`; it remains clean and unchanged.
 - Source base: PR #6 at `7d904449cd186eedaabe51a8157b24186747e6d3`; local branch: `codex/tamapoke-paint-integration-2026-11-27`.
 - Read-only remote baseline: PR #6 remains at `7d904449cd186eedaabe51a8157b24186747e6d3`; public `main` was verified at `6cd04669572fb2980d8520a74ed7f5a4c86dbadb` at assignment start.
 - Migrated knowledge records are carried forward as local commit `e656c79` with the README conflict resolved by retaining PR #6 feature text and adding documentation links.

@@ -6,6 +6,7 @@
 ## Repository checkpoint
 
 - Repository: gnarlyleechg/TamaPoked (public).
+- Existing checkout at assignment start: branch `codex/tamapoke-recovery-migration-2026-11-27`, local HEAD `b3d681175f2ac8521c7f0a7b17d06492f875c12f`; retained clean and unchanged.
 - Integration branch: codex/tamapoke-paint-integration-2026-11-27.
 - Selected full-game base: PR #6 at 7d904449cd186eedaabe51a8157b24186747e6d3.
 - Paint source commit: d42284197145c7b475279746ddf52aad527b662b.
