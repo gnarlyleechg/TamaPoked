@@ -18,7 +18,7 @@ void setup(); void loop(); void render(); void onTap(int16_t, int16_t); void onS
 void actStep(uint32_t); void chessAiStep(uint32_t);
 extern Arduino_Canvas *gfx;
 extern Pet pet; extern Party party;
-extern bool menuOpen, cardOpen, galleryOpen, gymOpen, partyOpen, shopOpen, chessOpen, actOpen, clockOpen, gymPick, galleryPick;
+extern bool menuOpen, cardOpen, galleryOpen, gymOpen, partyOpen, shopOpen, chessOpen, actOpen, clockOpen, gymPick, galleryPick, paintOpen;
 extern uint8_t actState, fishPhase, treasurePick, treasureLoot[3], penShots, penGoals, penPhase;
 extern uint32_t fishBiteAt; extern int16_t tY0, penKickX;
 extern uint8_t chessState; extern int8_t chessSel, chessPendingTo; extern bool chessAiDue;
@@ -27,11 +27,11 @@ extern char actMsg[34];
 static int bad = 0;
 #define CK(c, m) do { if (c) printf("PASS  %s\n", m); else { printf("FAIL  %s\n", m); bad++; } } while (0)
 static void closeAll() {
-  menuOpen = cardOpen = galleryOpen = gymOpen = partyOpen = shopOpen = chessOpen = actOpen = clockOpen = false;
+  menuOpen = cardOpen = galleryOpen = gymOpen = partyOpen = shopOpen = chessOpen = actOpen = clockOpen = paintOpen = false;
   gymPick = galleryPick = false; actState = 0;
 }
-// the menu grid, asked of the screen: column i%2, row i/2 (138x52 buttons, 8/6 gaps)
-static void tapMenuButton(int i) { onTap(233 - 142 + (i % 2) * 146 + 69, 68 + 14 + (i / 2) * 58 + 26); }
+// the two-column menu grid: 138x44 buttons, 50-pixel row pitch.
+static void tapMenuButton(int i) { onTap(233 - 142 + (i % 2) * 146 + 69, 68 + 14 + (i / 2) * 50 + 22); }
 static void renderOk(const char *what) {
   gfx->frameReady = false; render();
   char m[64]; snprintf(m, sizeof m, "%s renders and flushes", what); CK(gfx->frameReady, m);
@@ -66,12 +66,12 @@ int main() {
   // --- every menu button lands on its screen
   struct { int i; bool *flag; const char *n; } B[] = {
     {0, &cardOpen, "STATS"}, {1, &galleryOpen, "POKEDEX"}, {2, &gymOpen, "BATTLE"}, {3, &partyOpen, "PARTY"},
-    {4, &shopOpen, "SHOP"}, {5, &chessOpen, "CHESS"}, {6, &actOpen, "ACTIVITIES"}, {7, &clockOpen, "SETTINGS"} };
+    {4, &shopOpen, "SHOP"}, {5, &chessOpen, "CHESS"}, {6, &actOpen, "ACTIVITIES"}, {7, &paintOpen, "PAINT"}, {8, &clockOpen, "SETTINGS"} };
   for (auto &b : B) {
     closeAll(); menuOpen = true; tapMenuButton(b.i);
     char m[48]; snprintf(m, sizeof m, "menu button %s opens its screen", b.n); CK(*b.flag && !menuOpen, m);
   }
-  closeAll(); menuOpen = true; tapMenuButton(9); CK(!menuOpen, "menu CLOSE button closes it");
+  closeAll(); menuOpen = true; tapMenuButton(10); CK(!menuOpen, "menu CLOSE button closes it");
 
   // --- fishing
   closeAll(); actOpen = true; actState = 0; renderOk("activities list");

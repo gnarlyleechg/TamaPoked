@@ -48,6 +48,7 @@ public:
   }
 
   void fillScreen(uint16_t c) { std::fill(fb.begin(), fb.end(), c); }
+  void drawPixel(int16_t x, int16_t y, uint16_t c) { px(x, y, c); }
 
   void draw16bitRGBBitmap(int x, int y, const uint16_t *bitmap, int w, int h) {
     for (int j = 0; j < h; j++) {

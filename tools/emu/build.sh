@@ -25,10 +25,10 @@ python3 genproto.py "$ROOT/TamaPoke.ino"
 
 g++ -std=c++17 -O1 -w \
   -I. -I"$ROOT" \
-  -DSPRITE_DIR="\"$ROOT/tools/sdcard/mons\"" \
+  -DTAMAPOKE_EMULATOR -DSPRITE_DIR="\"$ROOT/tools/sdcard/mons\"" \
   $(sdl2-config --cflags) \
   -o tamapoke-emu \
-  sketch.cpp wavout.cpp "$ROOT/gbsynth.cpp" "$ROOT/pet.cpp" "$ROOT/i18n.cpp" "$ROOT/party.cpp" "$ROOT/battle.cpp" "$ROOT/link.cpp" "$ROOT/save.cpp" "$ROOT/chess.cpp" \
+  sketch.cpp wavout.cpp "$ROOT/paint_game.cpp" "$ROOT/gbsynth.cpp" "$ROOT/pet.cpp" "$ROOT/i18n.cpp" "$ROOT/party.cpp" "$ROOT/battle.cpp" "$ROOT/link.cpp" "$ROOT/save.cpp" "$ROOT/chess.cpp" \
   host_impl.cpp font.cpp clock.cpp main_sdl.cpp \
   $(sdl2-config --libs)
 

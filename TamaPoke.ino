@@ -44,6 +44,7 @@
 #include "i18n.h"
 #include "audio.h"
 #include "touchcal.h"
+#include "paint_game.h"
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
@@ -123,22 +124,20 @@ uint8_t cardPage = 0;         // 0 perfil, 1 stats+medallas
 // and is the only free surface left.
 bool menuOpen = false;
 #define MENU_X 73
-// Four rows: PARTY and GYMS came out, since a swipe right and a swipe left now
-// reach them directly. Sized to the bezel -- the panel is 320 wide, so 160 from
-// the centre, and sqrt(233^2 - 160^2) = 169 means it can only span y 64..402.
+// Menu buttons keep all existing screens and add Paint. Six rows at 44 px high
+// with a 50 px pitch fit the 320x332 panel without changing the side controls.
 #define MENU_Y 68
 #define MENU_W 320
 #define MENU_H 332
 #define MENU_ROW_H 34
 #define MENU_ROW_GAP 4
-// 5 rows: STATS / POKEDEX / SETTINGS / RETIRE / CLOSE. At MENU_Y 75 the panel
-// spans 75..391 and the round display gives a half-width of 171 there against
-// the 160 a row needs, so the corners stay on glass.
-#define MENU_ROWS 10
+// The six-row button grid fits inside the existing menu panel.
+
+#define MENU_ROWS 11
 // Kids build: the menu is a 2-column grid of buttons (opened by swiping up from
 // the bottom edge, or by tapping the name band). Button i sits at column i%2, row i/2.
 #define MENU_BTN_W 138
-#define MENU_BTN_H 52
+#define MENU_BTN_H 44
 #define MENU_BTN_GAP 8
 #define MENU_BTN_X(i) (CX - MENU_BTN_W - MENU_BTN_GAP / 2 + ((i) % 2) * (MENU_BTN_W + MENU_BTN_GAP))
 #define MENU_BTN_Y(i) (MENU_Y + 14 + ((i) / 2) * (MENU_BTN_H + 6))
@@ -273,7 +272,7 @@ enum : uint8_t {
   SCR_STARTER = 0, SCR_REGION, SCR_GALLERY, SCR_DEXPICK, SCR_MOVEPICK, SCR_BOX,
   SCR_PARTY, SCR_KEYBOARD, SCR_CARD, SCR_PLAYER, SCR_CLOCK, SCR_GYM, SCR_GYMPICK,
   SCR_LAN, SCR_PICK, SCR_BATTLE, SCR_WIN, SCR_LEARN, SCR_TRAIN, SCR_MENU,
-  SCR_SHOP, SCR_CHESS, SCR_ACT, SCR_GAME, SCR_MAIN, SCR_COUNT
+  SCR_SHOP, SCR_CHESS, SCR_ACT, SCR_PAINT, SCR_GAME, SCR_MAIN, SCR_COUNT
 };
 extern const char *const SCREEN_NAME[SCR_COUNT];   // const is internal linkage in C++
 
@@ -297,7 +296,7 @@ const char *const SCREEN_NAME[SCR_COUNT] = {
   "starter", "region", "gallery", "dexpick", "movepick", "box",
   "party", "keyboard", "card", "player", "clock", "gym", "gympick",
   "lan", "pick", "battle", "win", "learn", "train", "menu",
-  "shop", "chess", "activities", "minigame", "main"
+  "shop", "chess", "activities", "paint", "minigame", "main"
 };
 
 // Badge art for a region, or nullptr when that region has none yet.
@@ -1287,6 +1286,28 @@ void handleTouch() {
     y = corrected.y;
   }
 
+  // Paint owns the complete touch gesture so drags never fall through to pet
+  // care or global swipe navigation. A touch on a dim/off display only wakes it.
+  static bool paintWakeOnly = false;
+  static bool paintOwnsGesture = false;
+  if (paintOpen || paintOwnsGesture) {
+    if (pressed && !wasPressed) {
+      paintOwnsGesture = true;
+      paintWakeOnly = (dimStage > 0) || screenOff;
+      if (screenOff) pet.setScreenOff(false);
+      screenOff = false;
+      lastInteract = millis();
+    }
+    if (paintOpen && !paintWakeOnly) paintTouch(x, y, pressed, wasPressed);
+    if (!pressed && wasPressed) {
+      paintWakeOnly = false;
+      paintOwnsGesture = false;
+      lastInteract = millis();
+    }
+    wasPressed = pressed;
+    return;
+  }
+
   // saco de entrenamiento: cada toque cuenta al instante (aporrear rapido)
   if (sackOpen) {
     if (pressed && !wasPressed) {
@@ -1345,6 +1366,7 @@ void handleTouch() {
 void openClock();  // prototipo
 
 void onSwipeV(int dir) {
+  if (paintOpen) return;
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
   if (uiCurrentScreen() == SCR_DEXPICK || uiCurrentScreen() == SCR_GYMPICK)
     return;                 // on the chooser, vertical does nothing: pick a row
@@ -1708,6 +1730,7 @@ void partyTap(int16_t x, int16_t y) {
 
 // deslizar: dir +1 = hacia la derecha
 void onSwipe(int dir) {
+  if (paintOpen) return;
   // The region chooser pages, and it is checked before everything else because
   // it sits on TOP of the starter/gallery/gym screens -- each of which has its
   // own horizontal handler that would otherwise swallow the gesture. Paging a
@@ -1802,6 +1825,7 @@ void onSwipe(int dir) {
 }
 
 void onTap(int16_t x, int16_t y) {
+  if (paintOpen) { paintTap(x, y); return; }
   if (touchCalOpen) {
     const CalTouchPoint target = TOUCH_TARGETS[touchCalStep];
     int dx = x - target.x, dy = y - target.y;
@@ -1991,8 +2015,9 @@ void onTap(int16_t x, int16_t y) {
         case 4: shopOpen = true; shopTab = 0; shopMsg[0] = 0; break;
         case 5: chessOpen = true; chessState = 0; chessSel = -1; chessAiDue = false; break;
         case 6: actOpen = true; actState = 0; actMsg[0] = 0; break;
-        case 7: openClock(); break;
-        case 8:
+        case 7: paintOpen = true; paintLoadAtEntry(); break;
+        case 8: openClock(); break;
+        case 9:
           if (!pet.canRetireNow()) { sfxPlay(SFX_DENY); return; }
           choiceKind = 3; choiceUntil = millis() + 12000;
           break;
@@ -2374,6 +2399,7 @@ RTC_NOINIT_ATTR uint32_t gCrumbHeap;
 // Which screen is on the panel RIGHT NOW, in the same order render() tests.
 uint8_t uiCurrentScreen() {
   if (pet.awaitingStarter()) return starterRegionDone ? SCR_STARTER : SCR_REGION;
+  if (paintOpen) return SCR_PAINT;
   if (galleryOpen) return galleryPick ? SCR_DEXPICK : SCR_GALLERY;
   if (movePickOpen) return SCR_MOVEPICK;
   if (partyOpen) return boxOpen ? SCR_BOX : SCR_PARTY;
@@ -2442,6 +2468,7 @@ void render() {
     else renderStarterSelect();
     return;
   }
+  if (paintOpen) { renderPaint(); return; }
   if (galleryOpen) {
     if (galleryPick) { renderRegionPick(RPICK_FOR_DEX); return; }
     renderGallery();
@@ -5684,7 +5711,7 @@ void renderCard() {
 // Row labels are built fresh each frame because two of them carry live counts.
 static void menuRowLabel(int i, char *out, size_t n) {
   static const char *const L[MENU_ROWS] = {"STATS", "POKEDEX", "BATTLE", "PARTY", "SHOP",
-                                           "CHESS", "ACTIVITIES", "SETTINGS", "RETIRE", "CLOSE"};
+                                           "CHESS", "ACTIVITIES", "PAINT", "SETTINGS", "RETIRE", "CLOSE"};
   snprintf(out, n, "%s", L[i]);
 }
 
@@ -5700,7 +5727,7 @@ void drawMenu() {
   for (int i = 0; i < MENU_ROWS; i++) {
     int bx = MENU_BTN_X(i), by = MENU_BTN_Y(i);
     bool close = (i == MENU_ROWS - 1);
-    bool dead = (i == 8 && !pet.canRetireNow());   // an egg or a companion
+    bool dead = (i == 9 && !pet.canRetireNow());   // an egg or a companion
     gfx->fillRoundRect(bx, by, MENU_BTN_W, MENU_BTN_H, 10, close || dead ? UI_TRACK : UI_BG_DAY);
     gfx->drawRoundRect(bx, by, MENU_BTN_W, MENU_BTN_H, 10, UI_INK);
     char lbl[28];

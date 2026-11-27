@@ -23,7 +23,7 @@ void loop();
 extern Arduino_Canvas *gfx;
 extern Pet pet;
 extern bool menuOpen, paintOpen, screenOff, sdReady;
-extern uint8_t paintColorIndex, paintDialog;
+
 void onTap(int16_t, int16_t);
 void onSwipe(int);
 void onSwipeV(int);
@@ -93,10 +93,13 @@ static int runSave() {
   hardwareTap(233, 220);
   renderPaint();
   CHECK(!screenOff && pixel(233, 220) == centerBefore, "the first touch after sleep only wakes the screen");
-  const uint16_t ringBefore = pixel(380, 220);
-  drawStroke(380, 220, 380, 220);
+  const uint8_t joyBefore = pet.joy;
+  hardwareTap(180, 220);
+  CHECK(pet.joy == joyBefore, "drawing inside the pet zone does not trigger pet care");
+  const uint16_t ringBefore = pixel(400, 220);
+  drawStroke(400, 220, 400, 220);
   renderPaint();
-  CHECK(pixel(380, 220) == ringBefore, "the circular canvas rejects touches outside its edge");
+  CHECK(pixel(400, 220) == ringBefore, "the circular canvas rejects touches outside its edge");
 
   // The V4 quick palette is 6 columns by 4 rows; verify all supplied colors
   // by their rendered center pixels before choosing the final black swatch.
@@ -109,7 +112,6 @@ static int runSave() {
   }
   CHECK(colorsOk, "the quick palette displays all 22 approved colors in order");
   tap(94 + (21 % 6) * 56, 144 + (21 / 6) * 42);
-  CHECK(paintColorIndex == 21, "the final palette swatch can be selected");
   drawStroke(220, 220, 250, 220);
   renderPaint();
   CHECK(pixel(233, 220) == rgb565(0x19151f), "a stroke uses the selected palette color");
@@ -135,16 +137,19 @@ static int runSave() {
   renderPaint();
   CHECK(paintOpen && exists("pawpaint.bin"), "the first Clear confirmation preserves the saved picture");
   tap(174, 296);  // Cancel.
-  CHECK(paintOpen && exists("pawpaint.bin"), "Cancel keeps the drawing and saved file");
+  renderPaint();
+  CHECK(paintOpen && exists("pawpaint.bin") && pixel(233, 220) == rgb565(0x19151f), "Cancel keeps the drawing and saved file");
   tap(333, 398);
   tap(292, 296);  // Continue to final clear decision.
   CHECK(paintOpen && exists("pawpaint.bin"), "Continue asks again before deletion");
   tap(174, 296);  // Keep it.
-  CHECK(paintOpen && exists("pawpaint.bin"), "Keep It preserves the saved picture");
+  renderPaint();
+  CHECK(paintOpen && exists("pawpaint.bin") && pixel(233, 220) == rgb565(0x19151f), "Keep It preserves the saved picture");
   tap(333, 398);
   tap(292, 296);
   tap(292, 296);  // Clear Now.
-  CHECK(paintOpen && !exists("pawpaint.bin"), "Clear Now deletes only after both confirmations");
+  renderPaint();
+  CHECK(paintOpen && !exists("pawpaint.bin") && pixel(233, 220) == RGB565_WHITE, "Clear Now deletes only after both confirmations");
 
   // Save a known black mark for the fresh-process reload/corruption phases.
   drawStroke(220, 220, 250, 220);
@@ -156,7 +161,8 @@ static int runSave() {
   tap(88, 90);  // Home opens a confirmation.
   CHECK(paintOpen, "Home opens a confirmation instead of exiting");
   tap(174, 296);  // Stay.
-  CHECK(paintOpen, "Stay returns to the drawing");
+  renderPaint();
+  CHECK(paintOpen && pixel(233, 220) == rgb565(0x19151f), "Stay returns to the drawing");
   tap(88, 90);
   tap(292, 296);  // Exit.
   CHECK(!paintOpen, "Exit returns to the existing game");
