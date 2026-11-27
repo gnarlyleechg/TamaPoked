@@ -700,7 +700,7 @@ To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in
 ## Roadmap
 
 - **Physical fit and board soak** — verify speaker cable exit and bend radius, button reach, shell fit and charging access on the actual board; then run the planned overnight/24-hour soak.
-- **Device verification** — check touch targets, audio, SD backup/restore, item inventory after reboot, brightness and battery behavior on Asher's board.
+- **Device verification** — check touch targets, audio, SD backup/restore, item inventory after reboot, brightness and battery behavior on the target board.
 - **Realistic Pokémon art** — blocked until a source permits redistribution of rendered game assets. Keep the current canonical sprites until a cleared source is available.
 
 *(Done: 3D-printed case [published on MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi); repo public with the browser installer + one-click sprite bundle.)*

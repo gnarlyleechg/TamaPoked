@@ -1,43 +1,47 @@
 # Paint activity specification
 
-## Approved reference
+## Approved reference and integration status
 
-The latest approved standalone screen is `Paint_Activity_Quick_Palette.html`, recovery version 4. It and its screenshot reference are preserved in the Git-ignored local recovery area. The older standalone playtest is historical and is not the current approved screen.
+The latest approved standalone screen is `Paint_Activity_Quick_Palette.html`, recovery version 4. The source and reference art remain under Git-ignored `local-only/`. The full Creative Corner from the separate TamaPup project is out of scope.
 
-This is an approved HTML design reference, not integrated firmware and not a device-tested feature.
+A firmware implementation is integrated into the local PR #6-based candidate on `codex/tamapoke-paint-integration-2026-11-27`. It remains unpublished and has not been exercised on a physical board.
 
 ## Layout and controls
 
-- A large circular canvas takes priority and uses most of the screen.
-- One compact **Color** button opens the quick palette.
-- The palette contains 22 color choices. Selecting a color closes the palette and returns to drawing.
-- Brush-size controls sit near the lower edge of the canvas.
-- Drawing tools, undo, clear, and save follow the curved bottom of the round frame, outside the canvas.
-- Keep unnecessary branding and children's names off the screen.
-- A home/exit control is visible, with a confirmation before leaving.
-
-The supplied screenshot visually confirms the circular canvas, compact Color control, size controls, and curved row of seven bottom controls.
+- Target the existing 466 × 466 round Waveshare display.
+- Keep a large circular drawing area centered near `(233, 228)`, radius near 160 px. Clip strokes and touch input to the circle.
+- Keep a compact Color control and Home control at the top, brush-size controls near the lower canvas edge, and seven drawing/action controls following the round screen's bottom curve.
+- The V4 quick palette has 22 colors, shown in this order:
+  `#ef5b89`, `#ff884d`, `#ffd45a`, `#58bf82`, `#35b7b1`, `#4d93e6`, `#9064d7`, `#d56bb8`, `#433649`, `#ffffff`, `#ffd1dc`, `#e83e5b`, `#ffb38a`, `#e2a400`, `#a6d84a`, `#28724b`, `#83d8ff`, `#254c8c`, `#b69aff`, `#8b5a3c`, `#a6a1ad`, `#19151f`.
+- Preserve Pencil, Marker, Brush, Eraser, Undo, Clear and Save controls.
+- Do not show a title, product logo, static family names, or unrelated branding on the Paint screen. Preserve the existing editable pet/trainer naming mechanics elsewhere in the game.
 
 ## Required behavior
 
 | Action | Required result |
 |---|---|
-| Choose Color | Open a quick palette with 22 swatches; apply the choice and close the palette. |
-| Draw | Accept touch/pointer strokes in the drawing area. |
-| Change size | Increase or decrease the brush size within the prototype's limits. |
+| Choose Color | Open the 22-color quick palette; selecting a swatch applies that color and closes the palette. |
+| Draw | Accept strokes only within the circular drawing area. |
+| Change size | Increase/decrease brush size within the existing limits. |
 | Choose a tool | Select pencil, marker, brush, or eraser. |
 | Undo | Restore the previous supported stroke state. |
-| Clear | Ask before clearing. Cancel/Keep preserves the drawing; only the final clear action removes it. |
-| Save | Save in browser storage or export a PNG when browser storage is unavailable. |
-| Home/exit | Ask before leaving. Stay preserves the current view; Exit returns to the main screen in the integrated experience. |
+| Clear | First ask Cancel/Continue, then Keep It/Clear Now. Cancellation at either step preserves the drawing and saved file; only Clear Now removes them. |
+| Save | Persist Paint data separately from pet NVS. Missing SD must fail safely. |
+| Home/exit | Ask Stay/Exit. Stay keeps the player in Paint; Exit returns to the game and preserves the drawing. |
 
-## Implementation and verification boundary
+## Firmware implementation boundaries
 
-The HTML currently uses browser `localStorage` and PNG export. PR #8 proposes `/pawpaint.bin` on the SD card, separate from pet NVS. That firmware proposal is a draft and has not been tested for persistence, invalid data, missing SD, or data separation on hardware.
+- Paint is reachable from the existing game menu and uses the existing 466 × 466 framebuffer.
+- Save data uses the Paint-only SD file `/pawpaint.bin` on device and `pawpaint.bin` in the emulator working directory. It does not change the pet NVS layout or namespace.
+- Keep the atomic temporary-file/rename save path, size limits, and input validation. Unsupported, corrupt or truncated Paint data is rejected safely.
+- Paint input must not directly change pet care, progression, or the pet save state. The ordinary pet clock/care update continues while the activity is open.
+- Existing palette, circle-boundary, save/reload, clear/home confirmation, no-SD, wake, and NVS-isolation behavior has firmware-driven host regression coverage.
 
-In the standalone HTML, confirmed Exit posts `paintActivityExit` to a parent page when embedded. Otherwise it navigates back when browser history is available, then asks the user to use browser Back. The standalone file does not contain the game home screen, so it cannot itself demonstrate integrated return-to-game behavior.
+## Verification boundary
 
-Migration inspection counted 22 swatches and found markup/handlers for clear and exit dialogs, save, tools, undo, and brush size; the screenshot matches the approved layout and the HTML contains no children's names. Browser execution was blocked because the browser policy rejects `file:` URLs. These are static-source and visual checks only; dynamic interactions, storage, and touch behavior remain unverified.
+The current software candidate has WSL2 native emulator evidence and local framebuffer captures for the main Paint view, expanded palette, first Clear confirmation, and Home confirmation. See [verification status](VERIFICATION_STATUS.md). Captures and generated sprites stay Git-ignored and local.
+
+A passing host suite or ESP32 source compile does not establish board behavior. Device acceptance remains open for physical touch, actual SD behavior, power, battery, enclosure fit, child use, and safety review.
 
 ## Device acceptance coverage
 

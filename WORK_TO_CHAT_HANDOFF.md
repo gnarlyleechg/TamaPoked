@@ -1,4 +1,4 @@
-# Asher TamaPoke — Work to Chat handoff
+# TamaPoke — Work to Chat handoff
 
 ## Exact project state
 
@@ -68,7 +68,7 @@ Unless the source or assets change, do not repeat the 46-suite run, the painted 
 ## Ready-to-copy continuation prompt
 
 ```text
-Resume Asher's existing TamaPoke project from gnarlyleechg/TamaPoked, branch codex/tamapoke-hd-frame-fit, draft PR #6. The verified firmware source/build commit is 489a3fd9cba2adabb047a208526b3a5961efbbbe. Read WORK_TO_CHAT_HANDOFF.md and docs/CONSOLIDATED_LOCAL_REVIEW_2026-11-24.md first. Do not repeat the 46 passing emulator suites, 9 private-update tests, painted-scene validation, sprite audit, or pinned ESP32-S3 build unless code/assets change. Keep original Pokémon sprites and shiny variants until an art/model source has documented permission for redistributing rendered game assets. The private test package is TamaPoke_3.24_489a3fd_Private_Test_Package.zip. It is review-only: do not publish, merge, or flash. Continue with one consolidated visual review and permission-qualified character art research; then make any justified code/art changes and run targeted checks plus one consolidated build. No purchases, GitHub Actions, hardware, or save-destructive operations.
+Resume the existing TamaPoke project from gnarlyleechg/TamaPoked, branch codex/tamapoke-hd-frame-fit, draft PR #6. The verified firmware source/build commit is 489a3fd9cba2adabb047a208526b3a5961efbbbe. Read WORK_TO_CHAT_HANDOFF.md and docs/CONSOLIDATED_LOCAL_REVIEW_2026-11-24.md first. Do not repeat the 46 passing emulator suites, 9 private-update tests, painted-scene validation, sprite audit, or pinned ESP32-S3 build unless code/assets change. Keep original Pokémon sprites and shiny variants until an art/model source has documented permission for redistributing rendered game assets. The private test package is TamaPoke_3.24_489a3fd_Private_Test_Package.zip. It is review-only: do not publish, merge, or flash. Continue with one consolidated visual review and permission-qualified character art research; then make any justified code/art changes and run targeted checks plus one consolidated build. No purchases, GitHub Actions, hardware, or save-destructive operations.
 ```
 
 ## Work-mode exit status

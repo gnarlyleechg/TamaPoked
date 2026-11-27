@@ -8,7 +8,8 @@
 | PR #8 Paint head `281e2a8026dc6952e5731876b9aaa148196f4830` | Based on `kids-version` head `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43`, separate from PR #6. | Open draft; no device verification. |
 | Local Paint build fix `c18548d3f1637cb077eb907590c4b256780359e5` | Existing branch `fix/paint-arduino-build-20261126`, parent PR #8 head; adds `paint_types.h` and adjusts Arduino declarations. | Separate local worktree/branch preserved, not integrated by this migration. |
 | Remote checklist commit `c5151300c396befd71e1ae783f80a203a04765bf` | Separate branch commit changes `KIDS_CHECKLIST.md` only; no associated PR was found. | Checklist update, not a newer playable game. |
-| Paint quick-palette HTML, recovery version 4 | Updated 26 Nov; 22 swatches, curved bottom controls, clear/exit dialogs. | Latest approved standalone design; local-only, not firmware integration. |
+| Local Paint integration source commit d42284197145c7b475279746ddf52aad527b662b | PR #6 full-game base plus approved V4 Paint; 47/47 WSL2 suites and pinned ESP32-S3 compile pass. | Local-only candidate; unmerged, unflashed, and not device-accepted. |
+| Paint quick-palette HTML, recovery version 4 | Updated 26 Nov; 22 swatches, curved bottom controls, clear/exit dialogs. | Latest approved design reference; V4 behavior is also integrated in the local candidate. |
 | Earlier Paint playtest, recovery version 13 | Separate earlier standalone iteration. | Historical; superseded by quick-palette screen. |
 | Enclosure R6 | Latest available digital CAD baseline, 74 × 33 mm nominal. | Physical fit not verified; later connector observations remain unreconciled. |
 

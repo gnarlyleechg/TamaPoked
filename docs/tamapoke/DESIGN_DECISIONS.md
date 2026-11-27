@@ -39,3 +39,10 @@ Use this file to distinguish accepted product decisions from draft candidates, h
 ## Decision handling
 
 Prefer later direct owner decisions over older proposals. Keep owner-reported observations, measurements, CAD assumptions, compile results, and physical acceptance distinct. Do not turn an omitted concept into a general rejection, or a draft into an approved release.
+
+## Firmware integration decision — 2026-11-27
+
+- Use PR #6 at `7d904449cd186eedaabe51a8157b24186747e6d3` as the full-game integration base. PR #8 and the local Paint compile-fix branch are source references for the Paint-only delta; do not merge their older game code wholesale.
+- Integrate the latest quick-palette V4 as this project's Paint activity. Keep the round canvas, 22 colors, curved controls, two-step Clear check, and confirmed Home exit. Preserve the pet save namespace and write Paint data to its separate SD file.
+- The integrated Paint screen has no family names or unnecessary branding. The separate project's full Creative Corner remains out of scope.
+- Source build and emulator evidence do not satisfy board, enclosure, battery, child-use, or safety acceptance.

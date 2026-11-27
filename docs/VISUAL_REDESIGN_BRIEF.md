@@ -6,7 +6,7 @@ controls, installer and licensed sprite pipeline working.
 
 ## Owner-approved direction
 
-- Use the same recognizable home-room backgrounds used by Adeline's game for the
+- Use the same recognizable home-room backgrounds used by the separate companion game for the
   daytime and nighttime home screens.
 - Make Pokémon and scenes feel more richly rendered and polished, while keeping
   each Pokémon's canonical identity and design.
@@ -29,7 +29,7 @@ it, or alter its shiny form, evolution, type or game data.
 The first visual pilot will use Bulbasaur as a representative existing Kanto
 starter, using the actual Bulbasaur art already supplied by the game's sprite
 pipeline. It will show the same species on the home-day, home-night, battle and
-Pokédex screens. This does not select or replace Asher's saved Pokémon.
+Pokédex screens. This does not select or replace the player's saved Pokémon.
 
 ## Existing technical constraints
 

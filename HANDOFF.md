@@ -2,30 +2,36 @@
 
 ## Objective and current state
 
-Import the supplied TamaPoke recovery package into the existing `TamaPoked` checkout, retain existing engineering work, keep restricted payloads local, and leave the repository ready for the next owner decision. This migration is complete as a local documentation checkpoint on `codex/tamapoke-recovery-migration-2026-11-27`, based on public `main` `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`.
+Import the recovery package, preserve the existing TamaPoke engineering state, select a complete game base, and integrate only the approved Paint activity. Current branch is codex/tamapoke-paint-integration-2026-11-27, based on PR #6 at 7d904449cd186eedaabe51a8157b24186747e6d3. Paint source commit is d42284197145c7b475279746ddf52aad527b662b; this is a local-only review candidate, not a public release.
 
-The package is preserved under Git-ignored `local-only/`. Tracked project records are collected in [docs/tamapoke/README.md](docs/tamapoke/README.md); the [roadmap](ROADMAP.md) and [development backlog](docs/tamapoke/DEVELOPMENT_BACKLOG.md) establish next steps. No game behavior, firmware, artwork, CAD, or hardware was changed.
+## Changed source and records
 
-## Known-good baseline and candidate branches
+- paint_game.cpp/.h: V4 circular Paint renderer, touch controls, separate Paint persistence, Clear/Home prompts, validation and save recovery.
+- TamaPoke.ino: menu route and screen/lifecycle integration; existing pet/game behavior retained.
+- i18n.cpp/.h: Paint labels appended for the existing languages.
+- tools/emu/tests/paint_test.cpp, test runner and emulator touch/menu coverage: Paint regression and menu routing.
+- docs/tamapoke/, root ROADMAP.md, STATUS.md, and this handoff: recovered project knowledge, accepted/rejected decisions, product milestones, verification evidence, and continuation.
 
-- Public `main`: `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`, emulator identifies v3.11.
-- PR #6: open draft, head `7d904449cd186eedaabe51a8157b24186747e6d3`; historical code/build and test revisions are documented in `VERSION_HISTORY.md`.
-- PR #8: open draft, head `281e2a8026dc6952e5731876b9aaa148196f4830`, based on `kids-version`.
-- Existing local branch `fix/paint-arduino-build-20261126`: `c18548d3f1637cb077eb907590c4b256780359e5`; kept separate and unchanged.
-- Approved standalone Paint quick-palette v4: local-only HTML and screenshot; not integrated in public firmware.
+The original public main remains at 6cd04669572fb2980d8520a74ed7f5a4c86dbadb. PR #8 and the local Paint build-fix branch remain separate. Recovery contents, generated sprite files, preview images, and build outputs stay under ignored local-only storage.
 
-## Evidence and limitations
+## Verified commands and results
 
-WSL2 Ubuntu 24.04.5 with GCC 13.3.0 and SDL2 2.30.0 built the existing emulator. The suite reported 35 passing suites and one `sprite_test` failure due absent generated sprite assets (0 loaded, 809 missing). A headless capture produced a 466 × 466 PPM for firmware v3.11. Logs, script, and capture are under ignored `local-only/verification/`.
+- python3 tools/unpack_emulator_assets.py --out tools/sdcard/mons web/sprites-*.pak: restored 1,580 generated files in a local snapshot; 790 species sprites loaded and 19 remain absent from the source pack.
+- bash tools/emu/tests/run.sh from a clean WSL2 Git archive: 47 suites passed, 0 failed.
+- bash tools/emu/tests/run.sh paint_test: 1 suite passed, 0 failed; covers menu entry, color order, circle clipping, care/NVS isolation, wake, save/reload, missing/corrupt data, Clear cancellations/final delete, and Home Stay/Exit.
+- bash tools/emu/build.sh: SDL2 emulator built from the integrated candidate (v3.24). The current WSL session has no display variables, so manual interactive launch was unavailable.
+- arduino-cli compile --warnings all --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB" <TamaPoke sketch>: passed with Arduino CLI 1.6.0, ESP32 core 3.3.10, GFX Library for Arduino 1.6.9, SensorLib 0.5.1, XPowersLib 0.3.3, and U8g2 2.36.19. There were 106 warning lines and 0 errors. Binary uses 1,867,415 bytes of the 3 MiB app partition; globals use 82,100 bytes. The compile log and firmware output remain local-only.
 
-Paint markup and screenshot were reviewed statically. Browser policy rejected the local `file:` URL, so dynamic clear/save/exit, touch, and storage behavior remain unverified. Confirmed Exit in the standalone page delegates to an embedding parent or browser history; game-home return must be verified after firmware integration.
+Four local Paint captures are under ignored local-only/review/. The SDL2 emulator and generated sprite fixtures are under ignored local-only/source-snapshot/. Captures contain only Paint UI and palette.
 
-R6 remains digital CAD. No print, physical fit, board, battery, charging, child-use, or safety verification occurred. Keep the exact battery disconnected; confirm the pack and charge behavior and obtain qualified review before connection or charging. Preserve NVS and SD contents. Confirm art and derived enclosure rights before any distribution.
+## Limits, decisions, and safety
+
+- Host suites and target compilation are software evidence only. No board was flashed or operated; no battery was connected; no physical or child-use testing or safety signoff occurred.
+- Keep battery disconnected pending exact pack/charger identification and qualified review of the 4.221 V/4.2 V discrepancy.
+- Keep the 19 missing sprites and any art without verified rights local. No assets were published.
+- No paid service, Actions workflow, remote branch, PR, merge, purchase, or physical activity was initiated.
+- Synchronization closeout: **LOCAL ONLY**.
 
 ## Next task
 
-Review public branch/PR metadata for privacy content before any future publication. Then prepare a read-only comparison of PR #6, PR #8, and the local Paint build-fix branch against the public baseline. Record ancestry, overlapping file changes, feature deltas, and relevant existing check evidence. Recommend an integration base. Keep the task source-read-only and do not begin additional game/Paint development until the owner accepts the migration checkpoint.
-
-## Synchronization gate
-
-At handoff, the read-only comparison confirmed GitHub `main` remains at `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`. Verify the latest local HEAD and complete outgoing history; leave the result `LOCAL ONLY` unless the existing engineering synchronization gate explicitly approves this exact non-default branch. Do not create a remote branch, push, launch Actions, or merge automatically.
+Review the Paint frames and local branch, then complete per-file asset provenance/missing-sprite review and exact Waveshare SKU/component measurement intake. The device checklist remains a later, approval-gated task.

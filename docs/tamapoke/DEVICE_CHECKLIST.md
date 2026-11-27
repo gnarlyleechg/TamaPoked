@@ -1,6 +1,6 @@
 # Device checklist
 
-No item is checked in this migration. Fill in the exact board revision, firmware commit, test date, tester, SD-card state, and save backup before any future device test.
+Software Paint coverage and a target compile are complete on the local candidate; no device checklist item is checked. Fill in the exact board revision, firmware commit, test date, tester, SD-card state, and save backup before any future device test.
 
 ## Before power or data changes
 

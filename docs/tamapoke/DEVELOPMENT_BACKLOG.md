@@ -1,47 +1,57 @@
 # Development backlog
 
-This backlog records follow-up work; it is not approval to change product behavior, spend money, publish, print, flash, connect a battery, or perform physical tests. Migration is the only work completed in this task.
+This backlog records follow-up work. It is not approval to publish, spend money, flash hardware, print an enclosure, connect a battery, or perform physical tests.
 
-## P0 — Preserve safety and data boundaries
+## Completed on the local integration branch
 
-1. Keep the battery disconnected until exact pack/charger data and qualified electrical review resolve the 4.221 V calculation versus the recorded 4.2 V seller limit.
-2. Preserve current public `main`, the PR #6 and PR #8 drafts, and the local Paint Arduino build-fix branch separately. Do not overlay archived source subsets.
-3. Keep Paint storage separate from pet NVS and preserve existing SD/save contents during future tests.
+- Selected PR #6 at `7d904449cd186eedaabe51a8157b24186747e6d3` as the full-game base; kept PR #8 and the local Paint build-fix separate.
+- Integrated approved Paint V4 into the existing menu and firmware. Preserved the complete existing pet/game behavior, approved circular canvas, 22-color quick palette, curved controls, and Clear/Home confirmations.
+- Kept Paint persistence in its separate SD file; verified no pet NVS change in host tests.
+- Ran the complete WSL2 SDL/native suite from a clean archive: 47 suites passed, 0 failed. Restored 1,580 generated sprite fixtures locally; 790 species sprites loaded, while 19 source-pack sprites remain absent.
+- Built the SDL2 emulator and generated local-only Paint frames for the main view, palette, Clear prompt, and Home prompt.
+- The exact ESP32-S3 firmware compile also passed with warnings enabled; see [verification status](VERIFICATION_STATUS.md).
 
-## P1 — Reconcile software candidates and Paint
+## P0 — Preserve safety, data, and publication boundaries
 
-1. Compare PR #6, PR #8, and the existing local Paint build-fix branch against current `main`; choose and document an integration base before changing source.
-2. Resolve the standalone Paint exit contract in the firmware integration: its HTML demo signals an embedding page or uses browser history, while the game integration must return to the game home after confirmation.
-3. Run the repository's existing SDL2/native tests on the selected source revision. Provide the generated sprite fixtures needed for `sprite_test` without publishing or replacing licensed art.
-4. Verify all Paint controls, the 22-color palette, clear/home cancel paths, persistence, invalid data, missing SD, and wake-on-first-tap.
-5. Review Easy mode balance and confirm mini-game coverage for the selected firmware revision.
+1. Keep the battery disconnected until the exact pack/charger data and qualified electrical review resolve the recorded 4.221 V calculation versus the seller's 4.2 V limit.
+2. Preserve public `main`, PR #6, PR #8, and the local Paint Arduino build-fix branch independently. Keep the new integration branch local until the exact-branch synchronization gate is satisfied.
+3. Keep Paint storage separate from pet NVS and preserve existing NVS/SD contents in any later device work.
+4. Keep family records, restricted artwork, recovery contents, and assets without verified distribution rights under ignored `local-only/`; do not publish generated sprites or review images.
+5. No Actions, automatic merges, flashing, paid services, purchases, or physical testing without explicit authorization.
+
+## P1 — Review and finish software/device handoff
+
+1. Review the local Paint V4 captures and the candidate branch; current images are in ignored `local-only/review/`.
+2. Resolve any owner-approved Paint review findings before treating the activity as ready for the device checklist.
+3. After applicable approval, run the exact firmware on the confirmed Waveshare revision and verify touch geometry, first-touch wake, 22 palette colors, tool/size/undo, both Clear decisions, Home Stay/Exit, SD save/reload, missing/corrupt data, and unchanged pet NVS.
+4. Re-run host tests only when code or fixture inputs change; keep software, board, and physical acceptance evidence distinct.
 
 ## P2 — Art and attribution
 
 1. Trace sprite packs and embedded art arrays to per-file source and attribution; keep non-commercial restrictions visible.
-2. Verify animation coverage by species and action, including the historical 19 missing frames, before choosing any fallback or replacement.
-3. Select and review background assets, including the requested fishing scene, without treating previews as integrated firmware.
-4. Review licenses and audience before sharing any game screenshots, art packs, or derived art.
+2. Review the 19 source-pack gaps and confirm animation coverage by species/action before selecting any fallback or replacement.
+3. Review candidate backgrounds, including the requested fishing scene, without treating previews as integrated firmware.
+4. Review rights before distributing artwork, game screenshots, or derived art.
 
 ## P3 — Hardware identity and mechanical fit
 
-1. Confirm actual Waveshare SKU/revision, board documentation, speaker model/lead, connectors, and USB-C access.
-2. Measure plug rise and lead bend from known datums and reconcile the later observations with R6's header-top model datum.
-3. Confirm M2 thread depth, M2/M3 fasteners, insert dimensions, and PETG pilot/clearance behavior.
-4. Recover or regenerate the missing fit-coupon STL; validate print orientation/profile before relying on the case.
-5. Revise speaker retention and battery cradle only after verified component measurements; use an inert battery surrogate.
+1. Confirm actual Waveshare SKU/revision, speaker model/lead, connectors, fasteners, and display.
+2. Measure plug rise and lead bend from known datums; reconcile later observations with R6's header-top model datum.
+3. Confirm M2 thread depth, M2/M3 fasteners, insert dimensions, and PETG pilot/clearance assumptions.
+4. Recover or regenerate the fit-coupon STL and review print orientation/profile only after applicable approval.
+5. Revise speaker retention and battery cradle only from verified measurements.
 
 ## P4 — Physical/device evidence and release
 
-1. After required approval, perform USB-only enclosure fit work with the battery disconnected.
-2. Complete the device checklist on the exact board and firmware; record saves, SD state, touch, audio, buttons, controls, and restart behavior.
+1. After required approval, conduct any USB-only PETG fit work with the battery disconnected.
+2. Complete the device checklist on the exact board and firmware; record save recovery, SD state, touch, audio, buttons, restart, temperature, and service behavior.
 3. Obtain qualified review and evidence for applicable child-safety hazards before any child-use decision.
-4. Complete a per-asset license/attribution review before redistributing artwork, screenshots, or derived enclosure models.
+4. Complete per-asset license/attribution review before redistributing art or derived enclosure models.
 
 ## Hard gates
 
-- Battery identity/charge behavior and qualified electrical review.
-- R6 connector datum conflict and physical fit.
-- Paint firmware integration and board verification.
+- Exact battery identity/charge behavior and qualified electrical review.
+- Confirmed Waveshare revision, reconciled R6 connector datum, and physical fit evidence.
+- Board verification of Paint touch, persistence, and save isolation.
 - Art rights and species/action coverage.
 - Qualified child-safety review and completed device checklist.
