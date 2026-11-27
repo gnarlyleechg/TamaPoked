@@ -111,9 +111,9 @@ first run**, and a one-click **web installer**.
 
 Implemented trainer-gym, LAN and regional wild battles. The battle shop and
 save-backed item bag include Potion, Super Potion and Full Heal. Physical fit,
-device touch and the board soak still need real hardware checks; see **Roadmap**
+device touch and board soak still need real hardware checks; see the
+[Roadmap](ROADMAP.md), the [project engineering records](docs/tamapoke/README.md),
 and the private release handoff.
-
 ## Game manual (the actual numbers)
 
 A quick reference to how the game really works (values straight from the code).
