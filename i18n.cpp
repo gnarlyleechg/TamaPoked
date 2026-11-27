@@ -63,6 +63,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Volver a casa?",
     "QUEDARSE",
     "SALIR",
+    "HECHO",
   },
   // ---------------- EN ----------------
   {
@@ -121,6 +122,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Return home?",
     "Stay",
     "Exit",
+    "Done",
   },
   // ---------------- FR ----------------
   {
@@ -178,6 +180,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Retour maison?",
     "RESTER",
     "SORTIR",
+    "TERMINE",
   },
   // ---------------- DE ----------------
   {
@@ -235,6 +238,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Nach Hause?",
     "BLEIBEN",
     "BEENDEN",
+    "FERTIG",
   },
   // ---------------- IT ----------------
   {
@@ -292,6 +296,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Tornare a casa?",
     "RESTA",
     "ESCI",
+    "FATTO",
   },
   // ---------------- PT ----------------
   {
@@ -349,6 +354,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Voltar a casa?",
     "FICAR",
     "SAIR",
+    "FEITO",
   },
 };
 

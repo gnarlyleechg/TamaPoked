@@ -409,7 +409,7 @@ void paintDrawPalette() {
   }
   gfx->fillRoundRect(180, 312, 106, 26, 13, PAINT_TRACK);
   gfx->drawRoundRect(180, 312, 106, 26, 13, PAINT_INK);
-  const char *done = T(S_DONE);
+  const char *done = T(S_PAINT_DONE);
   gfx->setTextSize(1); gfx->setTextColor(PAINT_INK);
   gfx->setCursor(PAINT_CX - (int)strlen(done) * 3, 321); gfx->print(done);
   gfx->flush();
