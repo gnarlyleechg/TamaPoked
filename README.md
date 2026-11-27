@@ -110,7 +110,7 @@ progression, battery (AXP2101) and PWR button, anti-burn-in dimming,
 first run**, and a one-click **web installer**.
 
 Pending: wild encounters / battle (designed, not implemented), 3D case, soak
-test. See **Roadmap**.
+test. See the **[Roadmap](ROADMAP.md)** and [project engineering records](docs/tamapoke/README.md).
 
 ## Game manual (the actual numbers)
 
