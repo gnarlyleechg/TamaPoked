@@ -7,7 +7,7 @@
 
 - Repository: gnarlyleechg/TamaPoked (public).
 - Assignment-start checkout: branch `codex/tamapoke-v324-development-candidate-2026-11-27`, local HEAD `021a884da957fb2242df590ad4b6fe734da6ab65`.
-- Resumed continuation assignment began on branch `codex/tamapoke-v324-development-candidate-2026-11-27`, local HEAD `d3b35cf4c3b1da94a93f84aa214e7077b59a8a10`. Current local HEAD is `4e80f59`; full branch history is local and reviewable. The last confirmed read-only remote heads remain `kids-version` `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43` and `main` `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`; a fresh read failed because GitHub DNS was unavailable. No remote write was attempted.
+- Resumed continuation assignment began on branch `codex/tamapoke-v324-development-candidate-2026-11-27`, local HEAD `d3b35cf4c3b1da94a93f84aa214e7077b59a8a10`. Latest firmware/test source commit is `4e80f59`; subsequent handoff and verification updates are also committed locally. The last confirmed read-only remote heads remain `kids-version` `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43` and `main` `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`; a fresh read failed because GitHub DNS was unavailable. No remote write was attempted.
 - Integration branch: codex/tamapoke-paint-integration-2026-11-27.
 - Separate local review branch: `codex/tamapoke-v324-development-candidate-2026-11-27`, based on the same v3.24 source HEAD. Standing owner authorization permits local source edits and commits without a PR; the current candidate changes are committed locally. No remote actions are authorized.
 - Selected full-game base: PR #6 at 7d904449cd186eedaabe51a8157b24186747e6d3.
