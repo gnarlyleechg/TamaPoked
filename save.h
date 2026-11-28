@@ -39,10 +39,11 @@ extern const uint16_t SAVE_FIELD_COUNT;
 // would not fit in cap.
 size_t saveExport(uint8_t *out, size_t cap);
 
-// Restores one. VALIDATES THE WHOLE BLOB FIRST and only then touches NVS: a
-// half-applied restore over a good save would be worse than no backup at all.
-// Returns false and changes nothing if the blob is not ours, is the wrong
-// version, or fails its checksum. The caller must reload afterwards.
+// Restores one. VALIDATES THE WHOLE BLOB FIRST and only then touches NVS.
+// Format and checksum failures leave NVS untouched. If an NVS write fails, the
+// importer attempts to restore the save that was live before the import; the
+// caller must reload afterwards. A persistent storage failure can prevent
+// rollback, so this is not a power-loss-atomic transaction.
 bool saveImport(const uint8_t *in, size_t n);
 
 // Roughly what saveExport needs, for sizing a buffer.

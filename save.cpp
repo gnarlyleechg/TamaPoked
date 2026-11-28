@@ -1,6 +1,7 @@
 #include "save.h"
 #include <Arduino.h>
 #include <Preferences.h>
+#include <stdlib.h>
 #include <string.h>
 
 // Every key the firmware persists. Adding one here is the whole job of adding
@@ -89,25 +90,35 @@ static int readField(Preferences &p, const SaveField &f, uint8_t *val) {
   return -1;
 }
 
-static void writeField(Preferences &p, const SaveField &f,
+static bool writeField(Preferences &p, const SaveField &f,
                        const uint8_t *val, uint16_t n) {
   switch (f.kind) {
-    case SK_U8:   if (n == 1) p.putUChar(f.key, val[0]); break;
-    case SK_I8:   if (n == 1) p.putChar(f.key, (int8_t)val[0]); break;
-    case SK_BOOL: if (n == 1) p.putBool(f.key, val[0] != 0); break;
-    case SK_U16:  if (n == 2) { uint16_t v; memcpy(&v, val, 2); p.putUShort(f.key, v); } break;
-    case SK_I16:  if (n == 2) { int16_t v; memcpy(&v, val, 2); p.putShort(f.key, v); } break;
-    case SK_U32:  if (n == 4) { uint32_t v; memcpy(&v, val, 4); p.putUInt(f.key, v); } break;
-    case SK_BYTES: if (n) p.putBytes(f.key, val, n); break;
+    case SK_U8:   return n == 1 && p.putUChar(f.key, val[0]) == 1;
+    case SK_I8:   return n == 1 && p.putChar(f.key, (int8_t)val[0]) == 1;
+    case SK_BOOL: return n == 1 && p.putBool(f.key, val[0] != 0) == 1;
+    case SK_U16:  if (n == 2) { uint16_t v; memcpy(&v, val, 2); return p.putUShort(f.key, v) == 2; } return false;
+    case SK_I16:  if (n == 2) { int16_t v; memcpy(&v, val, 2); return p.putShort(f.key, v) == 2; } return false;
+    case SK_U32:  if (n == 4) { uint32_t v; memcpy(&v, val, 4); return p.putUInt(f.key, v) == 4; } return false;
+    case SK_BYTES: {
+      // ESP32 Preferences rejects zero length blobs. After the namespace clear,
+      // an empty blob is represented by an absent key, as before.
+      return n ? p.putBytes(f.key, val, n) == n : true;
+    }
     case SK_STR: {
       char tmp[64] = {0};
-      if (n >= sizeof(tmp)) return;
+      if (n >= sizeof(tmp)) return false;
       memcpy(tmp, val, n);
       tmp[n] = 0;
-      p.putString(f.key, tmp);
-      break;
+      const size_t written = p.putString(f.key, tmp);
+      if (n) return written == n;
+      // putString returns strlen(), making a successful empty string
+      // indistinguishable from an error until the stored value is read back.
+      char stored[sizeof(tmp)] = {};
+      p.getString(f.key, stored, sizeof(stored));
+      return p.isKey(f.key) && stored[0] == 0;
     }
   }
+  return false;
 }
 
 size_t saveExportSize() {
@@ -120,7 +131,7 @@ size_t saveExportSize() {
 size_t saveExport(uint8_t *out, size_t cap) {
   if (cap < SAVE_HDR + 2) return 0;
   Preferences p;
-  p.begin("tamapoke", true);
+  if (!p.begin("tamapoke", true)) return 0;
   size_t at = SAVE_HDR;
   uint16_t count = 0;
   uint8_t val[MAX_VAL];
@@ -161,6 +172,28 @@ static const SaveField *fieldFor(const char *key, uint8_t kind) {
   return nullptr;
 }
 
+static bool applyBlob(const uint8_t *in, size_t n) {
+  Preferences p;
+  if (!p.begin("tamapoke", false)) return false;
+  if (!p.clear()) { p.end(); return false; }
+
+  bool ok = true;
+  size_t at = SAVE_HDR;
+  while (at + 4 <= n - 2) {
+    uint8_t klen = in[at];
+    char key[16] = {0};
+    memcpy(key, in + at + 1, klen);
+    size_t vat = at + 1 + klen;
+    uint8_t kind = in[vat];
+    uint16_t vlen = (uint16_t)in[vat + 1] | ((uint16_t)in[vat + 2] << 8);
+    const SaveField *f = fieldFor(key, kind);
+    if (f && !writeField(p, *f, in + vat + 3, vlen)) ok = false;
+    at = vat + 3 + vlen;
+  }
+  p.end();
+  return ok;
+}
+
 bool saveImport(const uint8_t *in, size_t n) {
   if (n < SAVE_HDR + 2) return false;
   if (in[0] != SAVE_MAGIC0 || in[1] != SAVE_MAGIC1 ||
@@ -190,23 +223,17 @@ bool saveImport(const uint8_t *in, size_t n) {
   }
   if (at != n - 2 || seen != count) return false;
 
-  // PASS TWO: it parses, so commit. Cleared first, or keys the backup does not
-  // contain would survive from whatever save happened to be on the device.
-  Preferences p;
-  p.begin("tamapoke", false);
-  p.clear();
-  at = SAVE_HDR;
-  while (at + 4 <= n - 2) {
-    uint8_t klen = in[at];
-    char key[16] = {0};
-    memcpy(key, in + at + 1, klen);
-    size_t vat = at + 1 + klen;
-    uint8_t kind = in[vat];
-    uint16_t vlen = (uint16_t)in[vat + 1] | ((uint16_t)in[vat + 2] << 8);
-    const SaveField *f = fieldFor(key, kind);
-    if (f) writeField(p, *f, in + vat + 3, vlen);
-    at = vat + 3 + vlen;
-  }
-  p.end();
-  return true;
+  // Keep a serialized copy of the live save so a reported NVS write failure can
+  // restore it instead of leaving a half-imported mixture in the namespace.
+  const size_t rollbackCap = saveExportSize();
+  uint8_t *rollback = (uint8_t *)malloc(rollbackCap);
+  if (!rollback) return false;
+  const size_t rollbackN = saveExport(rollback, rollbackCap);
+  if (!rollbackN) { free(rollback); return false; }
+
+  const bool imported = applyBlob(in, n);
+  if (imported) { free(rollback); return true; }
+  applyBlob(rollback, rollbackN);
+  free(rollback);
+  return false;
 }

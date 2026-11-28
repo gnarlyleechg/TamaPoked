@@ -85,6 +85,21 @@ int main() {
   check(sdBackupWrite(), "backup succeeds again after transient SD failures");
   check(fakeSdState().files.count("/backup/save.bin") == 1,
         "the recovered backup is again the newest generation");
+
+  setCoins(202);
+  check(sdBackupWrite(), "two valid generations are available for NVS import fallback");
+  clearSave();
+  nvsFailNextWriteTo("coin");
+  check(sdBackupRestoreFresh(),
+        "a failed field write while importing the newest backup falls back to the previous one");
+  check(savedCoins() == 101, "the previous backup restores after the newest import fails");
+
+  clearSave();
+  nvsFailNextWriteTo("__clear__");
+  check(sdBackupRestoreFresh(),
+        "a failed NVS clear while importing the newest backup falls back to the previous one");
+  check(savedCoins() == 101, "the previous save is intact after a clear failure");
+
   fakeSdState().files["/notes/keep.txt"] = { 'k', 'e', 'e', 'p' };
   sdBackupDelete();
   check(fakeSdState().files.count("/backup/save.bin") == 0 &&

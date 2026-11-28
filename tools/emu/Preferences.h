@@ -24,7 +24,11 @@ public:
   NvsStore &kv = nvs();
   bool begin(const char *, bool = false) { return true; }
   void end() {}
-  void clear() { kv.clear(); }
+  bool clear() {
+    if (!nvsWriteAllowed("__clear__")) return false;
+    kv.clear();
+    return true;
+  }
   bool isKey(const char *k) { return kv.count(k) != 0; }
 
   template <typename T> size_t putT(const char *k, T v) {
@@ -52,7 +56,7 @@ public:
   size_t putUShort(const char *k, uint16_t v) { return putT(k, v); }
   uint16_t getUShort(const char *k, uint16_t d = 0) { return getT(k, d); }
   size_t putBytes(const char *k, const void *p, size_t n) {
-    if (!nvsWriteAllowed(k)) return 0;
+    if (!p || !n || !nvsWriteAllowed(k)) return 0;
     const uint8_t *b = (const uint8_t *)p;
     kv[k] = std::vector<uint8_t>(b, b + n);
     return n;

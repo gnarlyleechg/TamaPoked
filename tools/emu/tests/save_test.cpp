@@ -145,11 +145,42 @@ int main(){
   ck(q2.boxCount()==BOX_SLOTS, "the box comes back full");
   ck(q2.box[7].dex==1+7*3 && q2.box[7].level==17, "with the right creatures in it");
 
+  // A successful empty string write reports the same zero byte count as a
+  // failed Preferences write, so the importer must confirm it by readback.
+  {
+    Preferences prefs;
+    prefs.begin("tamapoke", false);
+    prefs.putString("nick", "");
+    prefs.end();
+    uint8_t emptyStringSave[2048];
+    size_t emptyStringN = saveExport(emptyStringSave, sizeof(emptyStringSave));
+    prefs.begin("tamapoke", false);
+    prefs.putString("nick", "TEMP");
+    prefs.end();
+    ck(emptyStringN && saveImport(emptyStringSave, emptyStringN),
+       "an empty saved string imports successfully");
+    Pet emptyNick; emptyNick.begin();
+    ck(emptyNick.nick[0] == 0, "the empty string value survives the import");
+    ck(saveImport(buf, n), "the original save is restored after the empty-string check");
+    nvsFailNextWriteTo("nick");
+    ck(!saveImport(emptyStringSave, emptyStringN), "a failed empty-string write rejects the import");
+    Pet restoredNick; restoredNick.begin();
+    ck(!strcmp(restoredNick.nick, "SCORCH"),
+       "a failed empty-string write restores the previous nickname");
+  }
+
   // --- a restore must not leave anything of whatever was there before
   {
     Pet p3; p3.begin();
     p3.badges = 0xFFFF;
+    p3.coins = 77;
     p3.renameTrainer("GHOST");
+    nvsFailNextWriteTo("coin");
+    ck(!saveImport(buf, n), "a failed NVS write rejects an incomplete import");
+    Pet afterFailure; afterFailure.begin();
+    ck(!strcmp(afterFailure.trainerName,"GHOST") && afterFailure.badges==0xFFFF &&
+       afterFailure.coins==77,
+       "a failed import restores the complete save that was present before it");
     ck(saveImport(buf, n), "a second restore over a different save");
     Pet p4; p4.begin();
     ck(!strcmp(p4.trainerName,"DYLAN") && p4.badges==0x00BF,
