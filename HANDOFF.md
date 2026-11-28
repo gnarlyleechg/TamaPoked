@@ -64,3 +64,11 @@ Next: continue the emulator quality pass on the current local build, especially 
 - Resumed validation attempt: `wsl.exe --list --quiet` again returned `WSL_E_ACCESSDENIED`. Installed ESP Clang 21.1.3 with Xtensa GCC 15.2.0 headers passed current `-fsyntax-only -DTAMAPOKE_EMULATOR` parsing for `save.cpp`, `tools/emu/tests/save_test.cpp`, `tools/emu/tests/backup_test.cpp`, and `backupsd.cpp`. This is a parse check only. The Linux-native regression suite and pinned ESP32-S3 build remain **not run** for the save-import changes; historical 50-suite and firmware build results predate them.
 - Limitation: the rollback is best effort for a reported in-process write failure. It is not power-loss atomic, and a persistent storage failure can prevent rollback. Hardware and battery restrictions remain unchanged.
 - Next concrete task: restore access to the verified WSL2 Ubuntu environment, sync the current candidate tree into Linux-native storage, run `save_test`, `backup_test`, the full regression suite, then compile the pinned ESP32-S3 target. Keep the work local and do not flash hardware. Keep the battery disconnected until the exact board, pack, thermistor path, charge settings, and qualified review are resolved.
+
+## Latest continuation — 2026-11-28
+
+- Current branch and source commit: `codex/tamapoke-v324-development-candidate-2026-11-27` at `becfa460d7d57dbdbc07a056823a8c81720724ee`; **LOCAL ONLY**.
+- `saveImport()` now rejects known-key type mismatches, invalid boolean encodings, and strings that cannot fit the firmware buffer before clearing NVS. Tests cover a forged `nick` type and invalid `init` boolean, including unchanged emulator NVS on rejection.
+- ESP Clang 21.1.3 / Xtensa GCC 15.2.0 header syntax check (`-Wall -Wextra -fsyntax-only`) passed for `save.cpp` and `tools/emu/tests/save_test.cpp`; `git diff --check` passed. Regression execution and the pinned Arduino firmware build remain unverified because WSL2 returns `WSL_E_ACCESSDENIED` and Arduino CLI/PlatformIO are unavailable. GitHub DNS also prevented refreshing remote SHAs; last confirmed values are in `STATUS.md`.
+- No physical testing, battery connection, flashing, paid services, or remote changes.
+- Next: restore the verified WSL2 build environment, run focused and complete regressions, then rebuild the pinned ESP32-S3 firmware. Keep all work local.
