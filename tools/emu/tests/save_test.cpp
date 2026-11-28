@@ -186,6 +186,19 @@ int main(){
        "a boolean value outside zero or one is rejected");
     ck(nvs() == beforeWrongKind,
        "rejecting a malformed boolean leaves NVS untouched");
+
+    std::vector<uint8_t> duplicateKnown = oneFieldBackup("init", SK_BOOL, {0});
+    duplicateKnown.resize(duplicateKnown.size() - 2);
+    std::vector<uint8_t> duplicateRecord = oneFieldBackup("init", SK_BOOL, {1});
+    duplicateKnown.insert(duplicateKnown.end(), duplicateRecord.begin() + SAVE_HDR,
+                          duplicateRecord.end() - 2);
+    duplicateKnown[5] = 2;
+    duplicateKnown.push_back(0); duplicateKnown.push_back(0);
+    refreshTestCrc(duplicateKnown);
+    ck(!saveImport(duplicateKnown.data(), duplicateKnown.size()),
+       "duplicate records for a known save key are rejected");
+    ck(nvs() == beforeWrongKind,
+       "rejecting duplicate known keys leaves NVS untouched");
   }
 
   // --- the real thing: wipe everything, restore, and compare

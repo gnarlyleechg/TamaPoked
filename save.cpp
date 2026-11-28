@@ -62,8 +62,9 @@ static uint8_t widthOf(uint8_t kind) {
   }
 }
 
-// Reads one field out of NVS. Returns its length, or -1 if the key is absent --
-// absent is normal (a fresh save has no party) and is simply left out.
+// Reads one field out of NVS. Returns its length, -1 if the key is absent
+// (normal for optional values on a fresh save), or -2 if a present value cannot
+// be read completely. Export must not turn the latter into a missing field.
 static int readField(Preferences &p, const SaveField &f, uint8_t *val) {
   if (!p.isKey(f.key)) return -1;
   switch (f.kind) {
@@ -234,6 +235,7 @@ bool saveImport(const uint8_t *in, size_t n) {
   // the old one nor the new one, which is the one outcome worse than no backup.
   size_t at = SAVE_HDR;
   uint16_t seen = 0;
+  bool seenKnown[SAVE_FIELD_COUNT] = {};
   while (at + 4 <= n - 2) {
     uint8_t klen = in[at];
     if (!klen || klen > 15 || at + 1 + klen + 3 > n - 2) return false;
@@ -245,9 +247,14 @@ bool saveImport(const uint8_t *in, size_t n) {
     uint8_t w = widthOf(kind);
     if (w && vlen != w) return false;          // a scalar of the wrong width
     const SaveField *known = fieldForKey(in + at + 1, klen);
-    if (known && (kind != known->kind ||
-                  !validKnownValue(*known, in + vat + 3, vlen)))
-      return false;                            // known fields must be well-formed
+    if (known) {
+      const size_t fieldIndex = (size_t)(known - SAVE_FIELDS);
+      if (seenKnown[fieldIndex]) return false;  // duplicate records are ambiguous
+      seenKnown[fieldIndex] = true;
+      if (kind != known->kind ||
+          !validKnownValue(*known, in + vat + 3, vlen))
+        return false;                          // known fields must be well-formed
+    }
     at = vat + 3 + vlen;
     seen++;
   }
