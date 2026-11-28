@@ -134,6 +134,21 @@ static int runSave() {
   renderPaint();
   CHECK(pixel(233, 220) == RGB565_WHITE, "Undo removes the last complete stroke");
 
+  // A slow touchscreen can still deliver sparse samples during a long drag.
+  // Every pixel along the single long segment should be filled continuously.
+  paintTouch(90, 220, true, false);
+  paintTouch(376, 220, true, true);
+  paintTouch(376, 220, false, true);
+  renderPaint();
+  bool longStrokeContinuous = true;
+  for (int x = 96; x <= 370; x += 6)
+    if (pixel(x, 220) != rgb565(0x19151f)) longStrokeContinuous = false;
+  CHECK(longStrokeContinuous, "a long fast stroke renders continuously between sparse touch samples");
+  CHECK(pixel(394, 228) == outsideBefore, "long strokes remain clipped to the circular canvas boundary");
+  tap(282, 417);  // Undo the coverage stroke before saving the review example.
+  renderPaint();
+  CHECK(pixel(233, 220) == RGB565_WHITE, "Undo removes the complete long stroke");
+
   drawStroke(220, 220, 250, 220);
   renderPaint();
   sdReady = false;

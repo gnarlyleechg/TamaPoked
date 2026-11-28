@@ -69,6 +69,10 @@ for src in "$HERE"/*_test.cpp; do
   needs_sketch "$name" && extra=("$EMU/sketch.cpp" "$ROOT/paint_game.cpp" "$EMU/host_impl.cpp" "$EMU/font.cpp" "$EMU/clock.cpp")
   needs_host "$name" && extra=("$EMU/host_impl.cpp" "$EMU/font.cpp")
   srcs=("${CORE[@]}")
+  if [ "$name" = backup_test ]; then
+    srcs=("$ROOT/save.cpp" "$ROOT/backupsd.cpp")
+    extra=(-I"$HERE/sd_stubs")
+  fi
   standalone "$name" && srcs=("$ROOT/gbsynth.cpp")
   [ "$name" = chess_test ] && srcs=("$ROOT/chess.cpp")
   [ "$name" = sprite_runs_test ] && srcs=()

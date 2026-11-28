@@ -2,12 +2,14 @@
 
 ## Target board and interfaces
 
-- Board target: Waveshare **ESP32-S3-Touch-AMOLED-1.75**, standard no-case version or the compatible `-G` version. Do not assume the `-B` case variant fits the enclosure; the separate `1.75C` board is a different design.
+- Board target: Waveshare **ESP32-S3-Touch-AMOLED-1.75**, standard no-case version. Waveshare lists SKU 31261 for the standard board, 31262 for `-B`, and 31264 for `-G`; the delivered unit's SKU/revision is not verified. Do not assume the `-B` case variant fits the enclosure; the separate `1.75C` board is a different design.
 - Display: round 466 × 466 AMOLED, CO5300 over QSPI (recorded target clock 80 MHz).
 - Touch: CST9217 capacitive controller over I²C, recorded address `0x5A`.
 - Power/RTC/storage/audio: AXP2101 PMU, PCF85063 RTC, microSD, ES8311 codec and external speaker connection.
 - Firmware build configuration recorded by the project: ESP32-S3 Dev Module, 16 MB flash, OPI PSRAM, FAT-capable partition, USB CDC on. The framebuffer needs PSRAM.
 - Pin assignments must remain tied to the Waveshare source and the repository's `pin_config.h`.
+
+These interface and variant details were checked against the [manufacturer's board documentation](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75). Waveshare's [resources page](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Resources-And-Documents) provides the schematic, separate standard and `-B` dimension drawings, and component datasheets. The firmware compile confirms compatibility with its configured ESP32-S3/16 MB/OPI PSRAM target; it does not confirm a delivered board revision, electrical operation, display/touch performance, SD behavior, speaker fit, or enclosure fit.
 
 The delivered board SKU/revision, exact speaker part, and physical connector/lead details still need confirmation against the actual hardware.
 
