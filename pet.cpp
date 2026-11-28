@@ -391,7 +391,11 @@ uint8_t Pet::earnActivity(uint8_t n, uint32_t day) {
 }
 
 void Pet::flushSave() {
-  if (pendingSave) save();
+  // This runs from the frame loop when the screen is dim. If NVS is full or
+  // temporarily unavailable, avoid retrying the entire field set every frame.
+  if (!pendingSave) return;
+  if (saveRetryBlocked && (uint32_t)(millis() - saveFailureAt) < 60000UL) return;
+  save();
 }
 
 // La calma forja la defensa: cada hora de bienestar (descansando, o despierto
@@ -1326,66 +1330,82 @@ void Pet::save() {
   // OVERWRITES the player's pet. See the note on `opened` in pet.h.
   if (!opened) return;
   ticksSinceSave = 0;
-  pendingSave = false;
-  prefs.putUChar("full", fullness);
-  prefs.putUChar("joy", joy);
-  prefs.putUChar("ene", energy);
-  prefs.putUChar("hyg", hygiene);
-  prefs.putUChar("poop", poops);
-  prefs.putUChar("wgt", weight);
-  prefs.putUChar("ivat", ivAtk);
-  prefs.putUChar("ivdf", ivDef);
-  prefs.putUChar("ivsp", ivSpe);
-  prefs.putUChar("ivhp", ivHp);
-  prefs.putUChar("tatk", trAtk);
-  prefs.putUChar("tdef", trDef);
-  prefs.putUChar("tspe", trSpe);
-  prefs.putBytes("mvs", moves, sizeof(moves));
-  prefs.putUChar("mvlv", lastLearnLevel);
-  prefs.putUChar("avtr", avatar);
-  prefs.putUChar("reg", region);
-  prefs.putBytes("badgX", badgesX, sizeof(badgesX));
-  prefs.putBytes("badhX", badgesHardX, sizeof(badgesHardX));
-  prefs.putBytes("eggR", eggByRegion, sizeof(eggByRegion));
-  prefs.putString("tnam", trainerName);
-  prefs.putBool("froz", frozen);
-  prefs.putUShort("badg", badges);
-  prefs.putUShort("badh", badgesHard);
-  prefs.putBool("bk", berryKnown);
-  prefs.putBool("shy", shiny);
-  prefs.putBool("eshy", eggShiny);
-  prefs.putBool("stpk", starterPick);
-  prefs.putUChar("evop", evoPen);
-  prefs.putUChar("slpa", sleepAuto);
-  prefs.putBool("rtpn", retirePending);
-  prefs.putBytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
-  prefs.putUInt("age", ageMinutes);
-  prefs.putShort("dexn", speciesId);
-  prefs.putShort("eggT2", eggTarget);
-  prefs.putUChar("crack", eggTaps);
-  prefs.putUChar("mist", careMistakes);
-  prefs.putBool("sleep", sleeping);
-  prefs.putUChar("lend", lastEnd);
-  if (lastSeenEpoch) prefs.putUInt("seen", lastSeenEpoch);
-  prefs.putBytes("dexreg", dexReg, sizeof(dexReg));
-  prefs.putUShort("strk", streak);
-  prefs.putUShort("bstrk", bestStreak);
-  prefs.putUInt("cday", lastCareDay);
-  prefs.putUInt("coin", coins);
-  prefs.putUShort("stpd", stepsToday);
-  prefs.putUInt("stpday", stepsDay);
-  prefs.putUShort("stprm", stepRem);
-  prefs.putUShort("actd", actToday);
-  prefs.putUInt("actday", actDay);
-  prefs.putBytes("bitems", battleItems, sizeof(battleItems));
-  prefs.putUChar("bond", bond);
-  prefs.putUShort("medal", medals);
-  prefs.putUShort("tmedal", totalMedals);
-  prefs.putUShort("mstone", lastMilestone);
-  prefs.putUShort("ghi", gameHi);
-  prefs.putUShort("shi", strHi);
-  prefs.putUShort("qhi", spdHi);
-  prefs.putString("nick", nick);
+  bool ok = true;
+  auto putText = [&](const char *key, const char *value) {
+    const size_t length = strlen(value);
+    const size_t written = prefs.putString(key, value);
+    if (length) return written == length;
+    // Preferences returns strlen(), so an empty string and a failed write both
+    // report zero. Verify the empty value explicitly to distinguish them.
+    char stored[32] = {};
+    prefs.getString(key, stored, sizeof(stored));
+    return prefs.isKey(key) && stored[0] == 0 && strcmp(stored, value) == 0;
+  };
+
+  ok &= prefs.putBool("init", true) == 1;
+  ok &= prefs.putUChar("full", fullness) == 1;
+  ok &= prefs.putUChar("joy", joy) == 1;
+  ok &= prefs.putUChar("ene", energy) == 1;
+  ok &= prefs.putUChar("hyg", hygiene) == 1;
+  ok &= prefs.putUChar("poop", poops) == 1;
+  ok &= prefs.putUChar("wgt", weight) == 1;
+  ok &= prefs.putUChar("ivat", ivAtk) == 1;
+  ok &= prefs.putUChar("ivdf", ivDef) == 1;
+  ok &= prefs.putUChar("ivsp", ivSpe) == 1;
+  ok &= prefs.putUChar("ivhp", ivHp) == 1;
+  ok &= prefs.putUChar("tatk", trAtk) == 1;
+  ok &= prefs.putUChar("tdef", trDef) == 1;
+  ok &= prefs.putUChar("tspe", trSpe) == 1;
+  ok &= prefs.putBytes("mvs", moves, sizeof(moves)) == sizeof(moves);
+  ok &= prefs.putUChar("mvlv", lastLearnLevel) == 1;
+  ok &= prefs.putUChar("avtr", avatar) == 1;
+  ok &= prefs.putUChar("reg", region) == 1;
+  ok &= prefs.putBytes("badgX", badgesX, sizeof(badgesX)) == sizeof(badgesX);
+  ok &= prefs.putBytes("badhX", badgesHardX, sizeof(badgesHardX)) == sizeof(badgesHardX);
+  ok &= prefs.putBytes("eggR", eggByRegion, sizeof(eggByRegion)) == sizeof(eggByRegion);
+  ok &= putText("tnam", trainerName);
+  ok &= prefs.putBool("froz", frozen) == 1;
+  ok &= prefs.putUShort("badg", badges) == 2;
+  ok &= prefs.putUShort("badh", badgesHard) == 2;
+  ok &= prefs.putBool("bk", berryKnown) == 1;
+  ok &= prefs.putBool("shy", shiny) == 1;
+  ok &= prefs.putBool("eshy", eggShiny) == 1;
+  ok &= prefs.putBool("stpk", starterPick) == 1;
+  ok &= prefs.putUChar("evop", evoPen) == 1;
+  ok &= prefs.putUChar("slpa", sleepAuto) == 1;
+  ok &= prefs.putBool("rtpn", retirePending) == 1;
+  ok &= prefs.putBytes("dexsh", dexShinyReg, sizeof(dexShinyReg)) == sizeof(dexShinyReg);
+  ok &= prefs.putUInt("age", ageMinutes) == 4;
+  ok &= prefs.putShort("dexn", speciesId) == 2;
+  ok &= prefs.putShort("eggT2", eggTarget) == 2;
+  ok &= prefs.putUChar("crack", eggTaps) == 1;
+  ok &= prefs.putUChar("mist", careMistakes) == 1;
+  ok &= prefs.putBool("sleep", sleeping) == 1;
+  ok &= prefs.putUChar("lend", lastEnd) == 1;
+  if (lastSeenEpoch) ok &= prefs.putUInt("seen", lastSeenEpoch) == 4;
+  ok &= prefs.putBytes("dexreg", dexReg, sizeof(dexReg)) == sizeof(dexReg);
+  ok &= prefs.putUShort("strk", streak) == 2;
+  ok &= prefs.putUShort("bstrk", bestStreak) == 2;
+  ok &= prefs.putUInt("cday", lastCareDay) == 4;
+  ok &= prefs.putUInt("coin", coins) == 4;
+  ok &= prefs.putUShort("stpd", stepsToday) == 2;
+  ok &= prefs.putUInt("stpday", stepsDay) == 4;
+  ok &= prefs.putUShort("stprm", stepRem) == 2;
+  ok &= prefs.putUShort("actd", actToday) == 2;
+  ok &= prefs.putUInt("actday", actDay) == 4;
+  ok &= prefs.putBytes("bitems", battleItems, sizeof(battleItems)) == sizeof(battleItems);
+  ok &= prefs.putUChar("bond", bond) == 1;
+  ok &= prefs.putUShort("medal", medals) == 2;
+  ok &= prefs.putUShort("tmedal", totalMedals) == 2;
+  ok &= prefs.putUShort("mstone", lastMilestone) == 2;
+  ok &= prefs.putUShort("ghi", gameHi) == 2;
+  ok &= prefs.putUShort("shi", strHi) == 2;
+  ok &= prefs.putUShort("qhi", spdHi) == 2;
+  ok &= putText("nick", nick);
+
+  pendingSave = !ok;
+  saveRetryBlocked = !ok;
+  if (!ok) saveFailureAt = millis();
 }
 
 void Pet::load() {
