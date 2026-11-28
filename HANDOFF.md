@@ -72,3 +72,11 @@ Next: continue the emulator quality pass on the current local build, especially 
 - ESP Clang 21.1.3 / Xtensa GCC 15.2.0 header syntax check (`-Wall -Wextra -fsyntax-only`) passed for `save.cpp` and `tools/emu/tests/save_test.cpp`; `git diff --check` passed. Regression execution and the pinned Arduino firmware build remain unverified because WSL2 returns `WSL_E_ACCESSDENIED` and Arduino CLI/PlatformIO are unavailable. GitHub DNS also prevented refreshing remote SHAs; last confirmed values are in `STATUS.md`.
 - No physical testing, battery connection, flashing, paid services, or remote changes.
 - Next: restore the verified WSL2 build environment, run focused and complete regressions, then rebuild the pinned ESP32-S3 firmware. Keep all work local.
+
+## Save-export integrity continuation — 2026-11-28
+
+- Current local source commit: `d0bbf1cdbd0ef00158bf2ae2fd6edfd137f8672e`; branch `codex/tamapoke-v324-development-candidate-2026-11-27`; **LOCAL ONLY**.
+- Export now fails closed on oversized or unreadable stored blobs and strings rather than silently omitting or truncating save fields. Regression coverage was added for both cases. Pinned Arduino-ESP32 3.3.10 Preferences source confirms the relevant length and failure return behavior.
+- ESP Clang 21.1.3 / Xtensa GCC 15.2.0 header syntax check with `-Wall -Wextra -fsyntax-only` passed for changed save code and tests; `git diff --check` passed. Runtime regressions and firmware build remain pending because WSL2 returns `WSL_E_ACCESSDENIED`, and Arduino CLI/PlatformIO are unavailable.
+- GitHub read-only API refreshed remote heads: `kids-version` `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43`, `main` `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`. Official SpriteCollab source-path checks found no credit files for the 17 listed missing packs; no artwork was imported.
+- Next task: run focused save regressions, the full native suite, and the pinned target compile from the verified WSL2 environment. No hardware or batteries connected; no remote changes.
