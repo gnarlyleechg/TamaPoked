@@ -77,7 +77,7 @@ bool PmdMon::load(int16_t dexNum, bool shiny) {
     a.base = base;
   }
   loaded = true;
-  Serial.printf("cargado %s (%u KB)\n", path, size / 1024);
+  Serial.printf("cargado %s (%lu KB)\n", path, (unsigned long)(size / 1024));
   return true;
 }
 
@@ -127,7 +127,7 @@ bool SdThumbs::load() {
   f.close();
   memcpy(&count, data + 4, 2);
   loaded = true;
-  Serial.printf("miniaturas cargadas: %u (%u KB)\n", count, size / 1024);
+  Serial.printf("miniaturas cargadas: %u (%lu KB)\n", count, (unsigned long)(size / 1024));
   return true;
 }
 
@@ -231,7 +231,8 @@ bool SdMon::load(int16_t dexNum, bool shiny) {
   uint32_t got = f.read(data, size);
   f.close();
   if (got != size) {
-    Serial.printf("%s truncado (%u de %u)\n", path, got, size);
+    Serial.printf("%s truncado (%lu de %lu)\n", path,
+                  (unsigned long)got, (unsigned long)size);
     unload();
     return false;
   }
@@ -304,7 +305,7 @@ bool sdSerialCommand(const String &line) {
     if (dir) {
       File e;
       while ((e = dir.openNextFile())) {
-        Serial.printf("%s %u\n", e.name(), (uint32_t)e.size());
+        Serial.printf("%s %lu\n", e.name(), (unsigned long)e.size());
         e.close();
       }
       dir.close();

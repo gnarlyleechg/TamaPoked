@@ -577,7 +577,29 @@ void paintTouch(int16_t x, int16_t y, bool pressed, bool wasPressed) {
     return;
   }
   if (paintDrawing) {
-    if (!paintInsideCanvas(x, y)) { paintDrawing = false; return; }
+    if (!paintInsideCanvas(x, y)) {
+      // Touch hardware may report the first sample beyond the circle during a
+      // fast drag. Clip that final segment to the last in-bounds point instead
+      // of dropping it, while keeping every stored coordinate on the canvas.
+      int lo = 0, hi = 1024;
+      int clippedX = paintLastX, clippedY = paintLastY;
+      while (lo < hi) {
+        const int mid = (lo + hi + 1) / 2;
+        const int px = paintLastX + ((int)x - paintLastX) * mid / 1024;
+        const int py = paintLastY + ((int)y - paintLastY) * mid / 1024;
+        if (paintInsideCanvas(px, py)) {
+          lo = mid;
+          clippedX = px;
+          clippedY = py;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      if (clippedX != paintLastX || clippedY != paintLastY)
+        paintAppendPoint((int16_t)clippedX, (int16_t)clippedY, false);
+      paintDrawing = false;
+      return;
+    }
     if (abs(x - paintLastX) > 1 || abs(y - paintLastY) > 1) {
       paintAppendPoint(x, y, false);
     }

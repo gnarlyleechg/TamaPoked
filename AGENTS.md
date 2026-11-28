@@ -1,6 +1,6 @@
 # TamaPoke kids-version — ChatGPT and Codex engineering entrypoint
 
-This public repository's active children-oriented firmware development is on **`kids-version`**, not `main`. This is a continuation of the existing project, **not** a redesign or new fork. Use a topic branch and a reviewable pull request before changing source.
+This public repository's active children-oriented firmware development is on **`kids-version`**, not `main`. This is a continuation of the existing project, **not** a redesign or new fork. Use a topic branch and reviewable diffs for local engineering. The owner has standing authorization for routine software development, bug fixes, tests, and approved product improvements in this repository; local commits are permitted without a PR. This authorization does not permit pushing, publishing, merging, triggering GitHub Actions, paid services, hardware flashing, battery connection, or physical testing.
 
 ## First read
 1. `docs/ENGINEERING_NOTES.md` — the **complete, byte-for-byte archived engineering history and bug traps**, previously in the outgoing assistant's instructions. It is project knowledge, not a command to run an external AI service.

@@ -6,14 +6,16 @@
 ## Repository checkpoint
 
 - Repository: gnarlyleechg/TamaPoked (public).
-- Existing checkout at assignment start: branch `codex/tamapoke-recovery-migration-2026-11-27`, local HEAD `b3d681175f2ac8521c7f0a7b17d06492f875c12f`; retained clean and unchanged.
+- Assignment-start checkout: branch `codex/tamapoke-v324-development-candidate-2026-11-27`, local HEAD `021a884da957fb2242df590ad4b6fe734da6ab65`.
 - Integration branch: codex/tamapoke-paint-integration-2026-11-27.
+- Separate local review branch: `codex/tamapoke-v324-development-candidate-2026-11-27`, based on the same v3.24 source HEAD. Standing owner authorization permits local source edits and commits without a PR; no remote actions are authorized. Changes remain in the working diff because the worktree's shared `.git` metadata is read-only in this environment (`index.lock: Permission denied`).
 - Selected full-game base: PR #6 at 7d904449cd186eedaabe51a8157b24186747e6d3.
 - Paint source commit: d42284197145c7b475279746ddf52aad527b662b.
-- Read-only public main SHA at assignment start and closeout: 6cd04669572fb2980d8520a74ed7f5a4c86dbadb (unchanged).
+- Read-only remote `kids-version` SHA at start and closeout: `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43` (unchanged).
+- Read-only public `main` SHA at start and closeout: `6cd04669572fb2980d8520a74ed7f5a4c86dbadb` (unchanged).
 - PR #6, PR #8, and fix/paint-arduino-build-20261126 remain separate; PR #8 and the local Paint build-fix supplied Paint-only reference work and were not merged wholesale.
 - Recovery ZIP remains intact under the existing ignored local-only area (SHA-256 33E7B9767D4198AEB9274A46CC7E00EA0EBD3F6CF95FD90427005BD9970A9724; 183 extracted files, 166 manifest data rows).
-- Public main and remote branches were not changed. No PR, push, Actions run, merge, or publication occurred.
+- No public branch was changed. No PR, push, Actions run, merge, or publication was initiated.
 
 ## Integration result
 
@@ -21,13 +23,16 @@ The PR #6 full-game candidate (v3.24) now includes the approved quick-palette V4
 
 ## Verified evidence
 
-- WSL2 Ubuntu 24.04.5, x86_64, GCC 13.3.0, SDL2 2.30.0.
-- Generated sprite fixtures restored only in ignored local snapshots: 1,580 loose files. The sprite audit loaded 790 species and identified 19 source-pack assets still absent.
-- Clean-archive bash tools/emu/tests/run.sh: **47 suites passed, 0 failed**.
-- Focused bash tools/emu/tests/run.sh paint_test: **1 suite passed, 0 failed**.
-- bash tools/emu/build.sh: SDL2 emulator built; firmware identifies as v3.24.
-- ESP32-S3 firmware compile passed with Arduino CLI 1.6.0, ESP32 core 3.3.10, and the repository-pinned libraries. FQBN: esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB. Warnings enabled; 106 warning lines, 0 errors. Sketch uses 1,867,415 bytes (59% of the 3 MiB app partition); globals use 82,100 bytes (25% of dynamic memory). Build log and generated image remain local-only.
-- Four 466 × 466 Paint frames are available locally: main view, 22-color palette, first Clear prompt, and Home prompt. The interactive SDL window was not opened because this WSL environment has no DISPLAY or WAYLAND_DISPLAY.
+- WSL2 Ubuntu 24.04.5, x86_64, GCC 13.3.0, SDL2 2.30.0, with WSLg display available.
+- SpriteCollab review recovered credited #668 Pyroar normal and shiny source sheets in addition to the earlier #741 recovery. The project packer generated local `p668.bin` and `ps668.bin`; the local fixture now has 792 normal packs, 791 shiny packs, and 809 thumbnail slots. Seventeen species still have no usable credited normal source pack: 514, 516, 520, 522, 523, 538, 558, 564, 565, 591, 592, 616, 626, 732, 735, 756, 765. Source sheets, credit records, license text, and generated packs remain ignored/local-only.
+- Historical `bash tools/emu/tests/run.sh` from a clean Linux-native baseline: **47 suites passed, 0 failed**; this predates current source changes.
+- Current full `bash tools/emu/tests/run.sh`: **48 suites passed, 0 failed**. It includes Battle/mess separation, Paint boundary edge reach/no-bleed, and RGB565 framebuffer assertions for Gym and Pokédex muted text. The run rebuilt the SDL2 emulator from the current source in Linux-native `/tmp/tamapoke-v324-candidate-fresh`; `visual_test` also failed under a negative control with the former low-contrast colors.
+- Interactive emulator path: `cd /tmp/tamapoke-v324-candidate-fresh/tools/emu && ./tamapoke-emu`. Local Gym and Pokédex captures were reviewed at 466 × 466; muted labels and counters remain legible within the approved cream/plum palette.
+- Manual WSLg review of the v3.24 local-only build covered first-run region/starter selection and hatch, pet idle/hatch/feed/drink/sleep/wake animation states, care controls, menu and Pokédex, Gym and LAN Battle selection, a Wild battle turn/run confirmation, and the integrated Paint V4 path. The 22-color palette, paint dot, Undo, both Clear decisions, and Home Stay/Exit were visibly exercised. No corrupt or clipped art was observed in these screens.
+- Battle/mess overlap and Paint boundary fixes pass the full Linux-native suite. The suite also covers gameplay, save behavior, and emulator interactions; it does not substitute for device testing.
+- The clean ESP32-S3 compile exited 0 using the pinned FQBN. App image: 1,867,719 bytes (59%); globals: 82,100 bytes (25%). It emitted 56 warnings from pinned GFX/ESP32 HAL/TinyUSB dependencies and zero project-source warnings. App image SHA-256 `6f598e4e831d7996ecd57b6b570b74c70ebd46b1dd4e204f14e72aba24e8dd86`; merged image SHA-256 `86d420e955adfc0ac10b9ad05c13b74340cbdf0be604254d9b67f7aa62040380`.
+- Four 466 × 466 Paint frames remain in ignored local review storage: main view, expanded 22-color palette, Clear confirmation, and Home confirmation.
+- All restored sprites, screenshots, emulator saves, build logs, and firmware outputs remain ignored/local-only.
 
 See docs/tamapoke/VERIFICATION_STATUS.md for exact scope and the engineering handoff for files and next work.
 
@@ -36,8 +41,15 @@ See docs/tamapoke/VERIFICATION_STATUS.md for exact scope and the engineering han
 - No hardware was flashed, connected, powered, or physically tested.
 - Board behavior (touch, SD, timing, audio, save recovery), R6 fit, battery operation/charging, child use, and safety acceptance remain unverified.
 - Keep the battery disconnected until exact pack/charger data and qualified electrical review resolve the recorded 4.221 V versus 4.2 V discrepancy.
-- Art provenance and the 19 missing source-pack sprites remain open; restricted or unverified art stays local.
+- Seventeen normal sprite packs remain without usable source; the separate candidate copy has 791 shiny pack files. Restricted or unverified art stays local.
+- Project-source format, sentinel, enum, volatile, deprecated SensorLib, unused-code, bounded-format, and touch-coordinate warning fixes are in the current diff. The full native suite and target compile are verified as software checks.
 
 ## Next milestone
 
-Review the local Paint frames and integration branch. Then complete the per-file art provenance and missing-sprite audit alongside the exact Waveshare SKU/revision and component-measurement intake. Any device checklist work remains behind applicable owner approval, battery-disconnected conditions, and qualified safety review.
+Continue credited-source checks for the 17 unfilled sprite packs while keeping restricted artwork local. Physical acceptance remains unverified and out of scope.
+
+## CEO overview — three suggested next steps
+
+1. Continue interactive playthrough review and report any newly observed gameplay or animation defects.
+2. Revisit vendor warnings if a pinned dependency version changes.
+3. Continue credited-source checks for the 17 missing sprite packs while keeping restricted art local.

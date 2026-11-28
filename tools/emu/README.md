@@ -79,7 +79,7 @@ these sequences without writing PPM files. For a battle background, use
 | `clock.cpp` | `millis`, including `--fast` scaling; its own file so the headless tests link the same clock the window runs |
 | `Preferences.h` | NVS, backed by a file so your pet survives restarts |
 | `Arduino_GFX_Library.h` | the canvas — every primitive the sketch uses, into an RGB565 buffer |
-| `TouchDrvCSTXXX.hpp` | the CST9217, fed by the mouse |
+| `TouchDrvCST.hpp` | the CST9217, fed by the mouse through SensorLib's `TouchPoints` API |
 | `host_impl.cpp` | SD (reads sprites from disk), RTC, battery, audio |
 | `font.cpp` | the classic 5×7 GFX glyphs, so text metrics match exactly |
 | `genproto.py` | the prototypes the Arduino build normally generates for you |

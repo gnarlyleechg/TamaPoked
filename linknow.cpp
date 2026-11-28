@@ -104,7 +104,8 @@ bool linkNowBegin(Link *l) {
   gLink = l;
   gLocked = false;
   gPeerAdded = false;
-  gHead = gTail = 0;
+  gHead = 0;
+  gTail = 0;
   gStats = LinkNowStats();
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
@@ -147,9 +148,10 @@ void linkNowEnd() {
   esp_now_unregister_send_cb();
   esp_now_deinit();
   WiFi.mode(WIFI_OFF);          // the radio is not free: turn it off when done
-  Serial.printf("ESP-NOW fin: rx %u tx %u fallos %u ajenos %u desborde %u\n",
-                gStats.rx, gStats.tx, gStats.txFail, gStats.foreign,
-                gStats.overflow);
+  Serial.printf("ESP-NOW fin: rx %lu tx %lu fallos %lu ajenos %lu desborde %lu\n",
+                (unsigned long)gStats.rx, (unsigned long)gStats.tx,
+                (unsigned long)gStats.txFail, (unsigned long)gStats.foreign,
+                (unsigned long)gStats.overflow);
   gLocked = false;
   gLink = nullptr;
 }

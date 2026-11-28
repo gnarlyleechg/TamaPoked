@@ -10,11 +10,18 @@ Software Paint coverage and a target compile are complete on the local candidate
 - [ ] Record the firmware SHA, SD state, and test conditions.
 - [ ] Verify that no CAD, battery, or safety assumption is being treated as a physical test.
 
-## Main game and touch
+## Display
+
+- [ ] Record the display/board revision, firmware SHA, resolution, and test setup.
+- [ ] Check the complete round image for clipped content, color/render errors, flicker, and brightness range.
+- [ ] Check display sleep, wake, and first-frame behavior without treating emulator timing as physical evidence.
+
+## Touch and main game
 
 - [ ] Verify wake-on-first-tap does not also activate a control.
-- [ ] Exercise home/menu/settings, swipes, care, sleep, play, and battle controls.
-- [ ] Check text, touch targets, brightness, audio, and save/restart behavior.
+- [ ] Check calibration, round-edge hit areas, taps, drags, and swipes across the screen.
+- [ ] Exercise home/menu/settings, care, sleep, play, and battle controls.
+- [ ] Check text legibility, touch-target reach, brightness, and save/restart behavior.
 - [ ] Exercise each included activity, shop/item path, and supported progression path for the selected firmware revision.
 - [ ] Confirm existing saves survive update, backup, restore, and restart.
 
@@ -29,6 +36,13 @@ Software Paint coverage and a target compile are complete on the local candidate
 - [ ] Test missing/corrupt SD or Paint data without harming pet progress.
 - [ ] Confirm no children's names or unnecessary branding appear in Paint.
 
+## SD storage and audio
+
+- [ ] Record card identity, filesystem state, and a backup before the test.
+- [ ] Verify card initialization, sprite/thumbnail reads, save writes, and recovery after a restart.
+- [ ] Confirm missing or corrupt files fail safely and do not alter existing pet progress.
+- [ ] Verify care/activity sound cues, music, volume settings, speaker path, and restart behavior.
+
 ## Physical enclosure
 
 - [ ] Compare the actual board, mated plugs, speaker, USB-C plug, card, actuator, and fasteners to the design.
@@ -37,6 +51,8 @@ Software Paint coverage and a target compile are complete on the local candidate
 - [ ] After applicable approval, dry-fit a USB-only case with the battery disconnected.
 - [ ] Check glass support, ports, controls, seams, leads, speaker retention, screw engagement, and service access.
 - [ ] Complete qualified retention, edge, access, drop, and snag checks; record evidence and limitations.
+
+No device or physical checklist item has been completed by this software review. Any future enclosure fit step remains approval-gated and USB-only with the battery disconnected.
 
 ## Battery and child-use gate
 

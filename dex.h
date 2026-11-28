@@ -60,7 +60,7 @@ struct DexEntry {
 };
 
 static const DexEntry DEX_TBL[DEX_COUNT + 1] = {
-  { "?", 0, 0, 0, 0x2946, 50, 50, 50, 50, 50, 50, 0 },  // 0: sin usar
+  { "?", 0, 0, 0, 0x2946, 50, 50, 50, 50, 50, 50, 0, T_NONE, T_NONE },  // 0: sin usar
   { "BULBASAUR", 2, 16, R_COMUN, 0x3C49, 45, 49, 49, 45, 65, 65, 2, T_GRASS, T_POISON },  // 1 grass/poison
   { "IVYSAUR", 3, 32, R_EVO, 0x3C49, 60, 62, 63, 60, 80, 80, 2, T_GRASS, T_POISON },  // 2 grass/poison
   { "VENUSAUR", 0, 0, R_EVO, 0x3C49, 80, 82, 83, 80, 100, 100, 2, T_GRASS, T_POISON },  // 3 grass/poison

@@ -101,6 +101,16 @@ static int runSave() {
   renderPaint();
   CHECK(pixel(400, 220) == ringBefore, "the circular canvas rejects touches outside its edge");
 
+  // A fast sample can move from inside the circle to outside in one frame.
+  // The last valid point must be clipped to the circular boundary.
+  const uint16_t outsideBefore = pixel(394, 228);
+  paintTouch(390, 228, true, false);
+  paintTouch(410, 228, true, true);
+  paintTouch(410, 228, false, true);
+  renderPaint();
+  CHECK(pixel(393, 228) == rgb565(0xef5b89), "a fast stroke ending outside reaches the circle edge");
+  CHECK(pixel(394, 228) == outsideBefore, "a clipped fast stroke does not bleed outside the circle");
+
   // The V4 quick palette is 6 columns by 4 rows; verify all supplied colors
   // by their rendered center pixels before choosing the final black swatch.
   tap(233, 50);

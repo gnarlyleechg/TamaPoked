@@ -40,11 +40,12 @@ extern Combatant btlYou, btlFoe;
 extern uint8_t btlMsgCount;
 void startBattle(int16_t dex, uint8_t lvl);
 void startTrainerBattle(uint8_t idx, bool hard);
+bool sideButtonTap(int16_t x, int16_t y);
 extern uint8_t btlFoeAt, btlSquadN, btlSquadAt, btlMenu;
 extern Combatant btlSquad[7];
 extern int8_t btlSwapWho;
 extern bool btlHard;
-extern bool gymOpen, gymHard, gymPick; extern uint8_t gymPage, gymRegion, btlRegion;
+extern bool gymOpen, gymHard, gymPick; extern uint8_t gymPage, gymRegion, btlRegion, rpickPage;
 extern int8_t btlTrainer;
 extern uint32_t gymWildMsgUntil;
 extern bool shopOpen; extern uint8_t shopTab;
@@ -140,6 +141,27 @@ int main(int argc, char **argv) {
   // mappings inside existing handlers, which is where an off-by-one would hide.
   if (pet.isEgg()) pet.dbgHatchAs(6, false);
   pump(4);
+
+  // The visible poop sprite overlaps the generous Battle side-button target.
+  // A tap on the mess must not launch the Gym chooser.
+  const uint8_t poopsBefore = pet.poops;
+  const bool gymOpenBefore = gymOpen, gymPickBefore = gymPick;
+  const uint8_t gymPageBefore = gymPage, rpickPageBefore = rpickPage;
+  pet.poops = 1;
+  if (sideButtonTap(55, 250)) {
+    printf("FAIL: tapping the visible mess activates Battle\n");
+    return 1;
+  }
+  if (!sideButtonTap(46, 236)) {
+    printf("FAIL: visible Battle button center is no longer tappable\n");
+    return 1;
+  }
+  gymOpen = gymOpenBefore;
+  gymPick = gymPickBefore;
+  gymPage = gymPageBefore;
+  rpickPage = rpickPageBefore;
+  pet.poops = poopsBefore;
+  printf("PASS: mess tap does not overlap the Battle touch target\n");
 
   // The learn prompt is MODAL -- it swallows every tap until answered -- so a
   // creature with moves waiting will ignore the icons. That is correct

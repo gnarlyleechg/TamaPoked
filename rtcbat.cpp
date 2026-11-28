@@ -2,7 +2,7 @@
 #include "pin_config.h"  // define XPOWERS_CHIP_AXP2101
 #include <Wire.h>
 #include <time.h>
-#include <SensorPCF85063.hpp>
+#include <RtcDrv.hpp>
 #include <XPowersLib.h>
 
 static SensorPCF85063 rtc;

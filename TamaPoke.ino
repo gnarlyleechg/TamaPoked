@@ -12,7 +12,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include "Arduino_GFX_Library.h"
-#include "TouchDrvCSTXXX.hpp"
+#include "TouchDrvCST.hpp"
 #include "pin_config.h"
 #include "species.h"
 #include "dex.h"
@@ -953,8 +953,8 @@ void loop() {
   static uint32_t lastHealth = 0;
   if (now - lastHealth > 300000) {
     lastHealth = now;
-    Serial.printf("HEALTH up=%lus heap=%u min=%u\n", (unsigned long)(now / 1000),
-                  ESP.getFreeHeap(), ESP.getMinFreeHeap());
+    Serial.printf("HEALTH up=%lus heap=%lu min=%lu\n", (unsigned long)(now / 1000),
+                  (unsigned long)ESP.getFreeHeap(), (unsigned long)ESP.getMinFreeHeap());
   }
 
   // 85 ms en juego/saco: margen seguro para que el redibujado no pise el envio
@@ -1078,14 +1078,14 @@ void handleSerial() {
     uint32_t e = (uint32_t)line.substring(5).toInt();
     rtcSetEpoch(e);
     pet.setClock(e);
-    Serial.printf("rtc=%u\n", rtcEpoch());
+    Serial.printf("rtc=%lu\n", (unsigned long)rtcEpoch());
     Serial.println("DONE");
   } else if (line.startsWith("RTCSET ")) {  // solo RTC (simular apagados en pruebas)
     rtcSetEpoch((uint32_t)line.substring(7).toInt());
-    Serial.printf("rtc=%u\n", rtcEpoch());
+    Serial.printf("rtc=%lu\n", (unsigned long)rtcEpoch());
     Serial.println("DONE");
   } else if (line == "TIME") {
-    Serial.printf("rtc=%u\n", rtcEpoch());
+    Serial.printf("rtc=%lu\n", (unsigned long)rtcEpoch());
     Serial.println("DONE");
   } else if (line == "GAL") {
     galleryOpen = !galleryOpen;
@@ -1234,9 +1234,9 @@ void handleSerial() {
     Serial.println();
     Serial.println("DONE");
   } else if (line == "HEALTH") {
-    Serial.printf("up=%lus heap=%u min=%u sd=%d mon=%d\n",
-                  (unsigned long)(millis() / 1000), ESP.getFreeHeap(),
-                  ESP.getMinFreeHeap(), sdReady, pmd.loaded || mon.loaded);
+    Serial.printf("up=%lus heap=%lu min=%lu sd=%d mon=%d\n",
+                  (unsigned long)(millis() / 1000), (unsigned long)ESP.getFreeHeap(),
+                  (unsigned long)ESP.getMinFreeHeap(), sdReady, pmd.loaded || mon.loaded);
     // PSRAM is where the sprites and the framebuffer live, so a memory problem
     // shows up here long before it shows up in the heap figure above.
     Serial.printf("psram=%u screen=%s btlspr=%d/%d\n", (unsigned)ESP.getFreePsram(),
@@ -1244,10 +1244,10 @@ void handleSerial() {
                   btlPmd[0].loaded ? 1 : 0, btlPmd[1].loaded ? 1 : 0);
     Serial.println("DONE");
   } else if (line == "STATS") {
-    Serial.printf("spec=%d nv=%u com=%u fel=%u ene=%u lim=%u desc=%u sd=%d mon=%d bat=%d usb=%d rtc=%u\n",
+    Serial.printf("spec=%d nv=%u com=%u fel=%u ene=%u lim=%u desc=%u sd=%d mon=%d bat=%d usb=%d rtc=%lu\n",
                   pet.speciesId, pet.level(), pet.fullness, pet.joy, pet.energy,
                   pet.hygiene, pet.careMistakes, sdReady, mon.loaded,
-                  batPercent(), usbPresent(), rtcEpoch());
+                  batPercent(), usbPresent(), (unsigned long)rtcEpoch());
     Serial.printf("peso=%u fue=%u def=%u vel=%u vit=%u baya=%d\n",
                   pet.weight, pet.atkStat(), pet.defStat(), pet.speStat(),
                   pet.vitStat(), pet.berryKnown);
@@ -1278,8 +1278,14 @@ void handleTouch() {
   // congelaba el loop entero; SensorLib no respeta el timeout de Wire.
   if (!gTouchIrq && !wasPressed) return;
   gTouchIrq = false;
-  int16_t x, y;
-  bool pressed = touch.getPoint(&x, &y, 1) > 0;
+  int16_t x = 0, y = 0;
+  const TouchPoints &points = touch.getTouchPoints();
+  bool pressed = points.hasPoints();
+  if (pressed) {
+    const TouchPoint &point = points.getPoint(0);
+    x = point.x;
+    y = point.y;
+  }
   if (pressed && !touchCalOpen) {
     const CalTouchPoint corrected = touchCalibration.correct({x, y});
     x = corrected.x;
@@ -1459,7 +1465,7 @@ void renderMonSheet(const PartyMon &m, bool fromBox) {
   for (int i = 0; i < MOVE_SLOTS; i++)
     drawMoveRow(78 + i * 52, m.moves[i], false, m.dex);
 
-  char st[40];
+  char st[48];
   snprintf(st, sizeof(st), "ATK %u  DEF %u  SPD %u  HP %u",
            party.atkOf(m), party.defOf(m), party.speOf(m), party.vitOf(m));
   gfx->setTextColor(UI_INK);
@@ -2905,7 +2911,7 @@ void renderSack() {
   // aporreo activo
   sackShake *= 0.84f;
   int off = (int)(sackShake * sinf(now * 0.05f));
-  int sx = CX + off, top = 86, sy = 150;
+  int sx = CX + off, top = 86;
   gfx->fillRect(CX - 3, 56, 6, top - 56, ink);          // gancho/cuerda
   gfx->fillRect(sx - 4, top - 30, 8, 34, ink);          // cadena
   gfx->fillRoundRect(sx - 42, top, 84, 150, 26, C565(0xb5, 0x3a, 0x3a));  // saco
@@ -5277,12 +5283,12 @@ void renderGyms() {
     bool open_ = gymUnlocked(idx, gymHard);
     gfx->fillRoundRect(70, y, 326, 44, 10, done ? UI_TRACK : UI_BG_DAY);
     gfx->drawRoundRect(70, y, 326, 44, 10, open_ ? UI_INK : UI_TRACK);
-    gfx->setTextColor(open_ ? UI_INK : UI_TRACK);
+    gfx->setTextColor(open_ ? UI_INK : UI_TEXT_MUTED);
     gfx->setTextSize(2);
     gfx->setCursor(84, y + 8);
     gfx->print(t.name);
     gfx->setTextSize(1);
-    gfx->setTextColor(UI_TRACK);
+    gfx->setTextColor(UI_TEXT_MUTED);
     gfx->setCursor(84, y + 28);
     gfx->print(open_ ? t.place : T(S_LOCKED));
     // the level of the strongest creature: the honest measure of the wall
@@ -5291,7 +5297,7 @@ void renderGyms() {
       if (t.team[k].level > top) top = t.team[k].level;
     char lv[16];
     snprintf(lv, sizeof(lv), "Lv.%u x%u", top, t.count);
-    gfx->setTextColor(done ? UI_BAR_OK : (open_ ? UI_INK : UI_TRACK));
+    gfx->setTextColor(done ? UI_BAR_OK : (open_ ? UI_INK : UI_TEXT_MUTED));
     gfx->setCursor(384 - (int)strlen(lv) * 6, y + 28);
     gfx->print(lv);
     if (done) {
@@ -5502,7 +5508,7 @@ static void renderRegionPick(uint8_t mode) {
                pet.registeredCountIn(REGIONS[i].lo, REGIONS[i].hi),
                (unsigned)(REGIONS[i].hi - REGIONS[i].lo + 1));
     if (sub[0]) {
-      gfx->setTextColor(UI_TRACK);
+      gfx->setTextColor(mode == RPICK_FOR_DEX ? UI_TEXT_MUTED : UI_TRACK);
       gfx->setTextSize(2);
       gfx->setCursor(RPICK_X + RPICK_W - 18 - (int)strlen(sub) * 12, y + 22);
       gfx->print(sub);
@@ -6981,9 +6987,9 @@ void renderGallery() {
           gfx->print("*");
         }
       } else {
-        char num[6];
-        snprintf(num, sizeof(num), "%d", dex);
-        gfx->setTextColor(UI_TRACK);
+        char num[8];
+        snprintf(num, sizeof(num), "%u", (unsigned)dex);
+        gfx->setTextColor(UI_TEXT_MUTED);
         gfx->setTextSize(2);
         gfx->setCursor(x + 24, y + 32);
         gfx->print(num);
@@ -6993,9 +6999,9 @@ void renderGallery() {
   // A page number, not a row of dots. 25 dots do not fit across the bottom of
   // a round panel -- the chord at that height is only ~228 px -- and counting
   // them to find where you are is worse than reading the number.
-  char pg[12];
+  char pg[24];
   snprintf(pg, sizeof(pg), "%d/%d", galleryPage + 1, (int)GAL_PAGES);
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_TEXT_MUTED);
   gfx->setTextSize(2);
   gfx->setCursor(CX - (int)strlen(pg) * 6, 428);
   gfx->print(pg);
@@ -7667,6 +7673,12 @@ bool sideButtonTap(int16_t x, int16_t y) {
   if (pet.sleeping || pet.isEgg() || pet.ceremony || confirmUntil) return false;
   int r = SIDE_R + 14;                                   // generous finger target
   if (abs(x - SIDE_LX) < r && abs(y - SIDE_Y) < r + 8) {
+    // The poop sprites are drawn across the lower-left edge of this generous
+    // target. Let their visible pixels win the overlap instead of opening Gyms.
+    for (uint8_t i = 0; i < pet.poops; ++i) {
+      const int px = 36 + i * 46;
+      if (x >= px && x < px + 64 && y >= 244 && y < 308) return false;
+    }
     sfxPlay(SFX_TAP); gymOpen = true; gymPick = true; gymPage = 0; rpickPage = 0; return true;
   }
   if (abs(x - SIDE_RX) < r && abs(y - SIDE_Y) < r + 8) {
