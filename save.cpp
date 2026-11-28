@@ -75,13 +75,18 @@ static int readField(Preferences &p, const SaveField &f, uint8_t *val) {
     case SK_U32: { uint32_t v = p.getUInt(f.key, 0); memcpy(val, &v, 4); return 4; }
     case SK_BYTES: {
       size_t n = p.getBytesLength(f.key);
-      if (n > MAX_VAL) return -1;
-      p.getBytes(f.key, val, n);
+      // Zero-length NVS blobs are not valid Preferences values; with a present
+      // key, zero also signals a type/read error and must not look absent.
+      if (!n || n > MAX_VAL) return -2;
+      if (p.getBytes(f.key, val, n) != n) return -2;
       return (int)n;
     }
     case SK_STR: {
       char tmp[64] = {0};
-      p.getString(f.key, tmp, sizeof(tmp));
+      const size_t storedLength = p.getStringLength(f.key);
+      if (!storedLength || storedLength > sizeof(tmp) ||
+          p.getString(f.key, tmp, sizeof(tmp)) != storedLength)
+        return -2;
       size_t n = strlen(tmp);
       memcpy(val, tmp, n);
       return (int)n;
@@ -138,7 +143,8 @@ size_t saveExport(uint8_t *out, size_t cap) {
   for (uint16_t i = 0; i < SAVE_FIELD_COUNT; i++) {
     const SaveField &f = SAVE_FIELDS[i];
     int n = readField(p, f, val);
-    if (n < 0) continue;             // absent: nothing to back up
+    if (n == -1) continue;           // absent: nothing to back up
+    if (n < 0) { p.end(); return 0; } // present but unreadable: fail the export
     size_t klen = strlen(f.key);
     if (klen > 15) continue;         // NVS keys cannot be longer anyway
     if (at + 1 + klen + 1 + 2 + (size_t)n + 2 > cap) { p.end(); return 0; }

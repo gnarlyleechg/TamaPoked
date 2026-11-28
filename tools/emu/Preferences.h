@@ -98,4 +98,8 @@ public:
     out[c ? c - 1 : 0] = 0;
     return c;
   }
+  size_t getStringLength(const char *k) {
+    auto it = kv.find(k);
+    return it == kv.end() ? 0 : it->second.size();
+  }
 };

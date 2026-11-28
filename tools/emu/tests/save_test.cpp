@@ -115,6 +115,27 @@ int main(){
   ck(n < sizeof(buf), "and fits a sensible buffer");
   printf("      (%u bytes)\n", (unsigned)n);
 
+  // A present but unreadable oversized blob is corruption, not an absent
+  // optional key. Export must fail instead of making a plausible incomplete
+  // backup that would later erase the original field during restore.
+  {
+    NvsStore beforeOversizedBlob = nvs();
+    nvs()["party"] = std::vector<uint8_t>(1024, 0xA5);
+    uint8_t incomplete[2048];
+    ck(saveExport(incomplete, sizeof(incomplete)) == 0,
+       "export rejects a stored blob that exceeds its read buffer");
+    nvs() = beforeOversizedBlob;
+  }
+  {
+    NvsStore beforeOversizedString = nvs();
+    nvs()["nick"] = std::vector<uint8_t>(80, 'N');
+    nvs()["nick"].push_back(0);
+    uint8_t incomplete[2048];
+    ck(saveExport(incomplete, sizeof(incomplete)) == 0,
+       "export rejects a stored string that exceeds its read buffer");
+    nvs() = beforeOversizedString;
+  }
+
   // --- a mangled blob must never be applied
   {
     std::vector<uint8_t> t(buf, buf+n);
