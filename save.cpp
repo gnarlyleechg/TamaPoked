@@ -172,6 +172,26 @@ static const SaveField *fieldFor(const char *key, uint8_t kind) {
   return nullptr;
 }
 
+static const SaveField *fieldForKey(const uint8_t *key, uint8_t keyLength) {
+  for (uint16_t i = 0; i < SAVE_FIELD_COUNT; i++) {
+    const char *known = SAVE_FIELDS[i].key;
+    if (strlen(known) == keyLength && !memcmp(known, key, keyLength))
+      return &SAVE_FIELDS[i];
+  }
+  return nullptr;
+}
+
+static bool validKnownValue(const SaveField &field, const uint8_t *value,
+                            uint16_t length) {
+  if (field.kind == SK_STR) {
+    // Preferences stores a terminating NUL in a fixed 64-byte buffer in the
+    // game. Reject values that would be truncated or contain an early NUL.
+    return length < 64 && !memchr(value, 0, length);
+  }
+  if (field.kind == SK_BOOL) return length == 1 && value[0] <= 1;
+  return true;
+}
+
 static bool applyBlob(const uint8_t *in, size_t n) {
   Preferences p;
   if (!p.begin("tamapoke", false)) return false;
@@ -218,6 +238,10 @@ bool saveImport(const uint8_t *in, size_t n) {
     if (vat + 3 + vlen > n - 2) return false;
     uint8_t w = widthOf(kind);
     if (w && vlen != w) return false;          // a scalar of the wrong width
+    const SaveField *known = fieldForKey(in + at + 1, klen);
+    if (known && (kind != known->kind ||
+                  !validKnownValue(*known, in + vat + 3, vlen)))
+      return false;                            // known fields must be well-formed
     at = vat + 3 + vlen;
     seen++;
   }

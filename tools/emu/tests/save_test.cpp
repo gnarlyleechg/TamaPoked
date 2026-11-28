@@ -22,6 +22,40 @@ void sfxPlay(uint8_t){}
 static int bad=0;
 static void ck(bool ok,const char*w){printf("%s  %s\n",ok?"PASS":"FAIL",w); if(!ok)bad++;}
 
+static uint16_t testCrc16(const uint8_t *p, size_t n) {
+  uint16_t c = 0xFFFF;
+  for (size_t i = 0; i < n; i++) {
+    c ^= (uint16_t)p[i] << 8;
+    for (int b = 0; b < 8; b++)
+      c = (c & 0x8000) ? (uint16_t)((c << 1) ^ 0x1021) : (uint16_t)(c << 1);
+  }
+  return c;
+}
+
+static void refreshTestCrc(std::vector<uint8_t> &blob) {
+  uint16_t crc = testCrc16(blob.data(), blob.size() - 2);
+  blob[blob.size() - 2] = (uint8_t)crc;
+  blob[blob.size() - 1] = (uint8_t)(crc >> 8);
+}
+
+static std::vector<uint8_t> oneFieldBackup(const char *key, uint8_t kind,
+                                           const std::vector<uint8_t> &value) {
+  std::vector<uint8_t> blob(SAVE_HDR, 0);
+  blob[0] = SAVE_MAGIC0; blob[1] = SAVE_MAGIC1;
+  blob[2] = SAVE_MAGIC2; blob[3] = SAVE_MAGIC3;
+  blob[4] = SAVE_VERSION; blob[5] = 1;
+  size_t keyLength = strlen(key);
+  blob.push_back((uint8_t)keyLength);
+  blob.insert(blob.end(), key, key + keyLength);
+  blob.push_back(kind);
+  blob.push_back((uint8_t)value.size());
+  blob.push_back((uint8_t)(value.size() >> 8));
+  blob.insert(blob.end(), value.begin(), value.end());
+  blob.push_back(0); blob.push_back(0);
+  refreshTestCrc(blob);
+  return blob;
+}
+
 int main(){
   // --- a save worth losing: a raised creature, a full party, a filled box,
   // both ladders, a Pokedex with holes in it, a named trainer
@@ -97,6 +131,40 @@ int main(){
     ck(!saveImport(buf, 3), "as is one too short to hold a header");
     // and none of that touched the live save
     ck(nvs().count("party") == 1, "a refused import leaves the save alone");
+  }
+
+  // A known key with a forged type must be rejected during validation. If it
+  // is treated like an unknown extension, import clears NVS and silently drops
+  // that field from an otherwise checksum-valid backup.
+  {
+    std::vector<uint8_t> wrongKind(buf, buf+n);
+    bool changedNick = false;
+    size_t at = SAVE_HDR;
+    while (at + 4 <= wrongKind.size() - 2) {
+      uint8_t klen = wrongKind[at];
+      size_t vat = at + 1 + klen;
+      uint16_t vlen = (uint16_t)wrongKind[vat + 1] |
+                      ((uint16_t)wrongKind[vat + 2] << 8);
+      if (klen == 4 && !memcmp(wrongKind.data() + at + 1, "nick", 4)) {
+        wrongKind[vat] = SK_BYTES;
+        changedNick = true;
+        break;
+      }
+      at = vat + 3 + vlen;
+    }
+    refreshTestCrc(wrongKind);
+    NvsStore beforeWrongKind = nvs();
+    ck(changedNick, "the fixture locates the saved nickname field");
+    ck(!saveImport(wrongKind.data(), wrongKind.size()),
+       "a known save key with the wrong type is rejected");
+    ck(nvs() == beforeWrongKind,
+       "rejecting a known key type mismatch leaves NVS untouched");
+
+    std::vector<uint8_t> invalidBool = oneFieldBackup("init", SK_BOOL, {2});
+    ck(!saveImport(invalidBool.data(), invalidBool.size()),
+       "a boolean value outside zero or one is rejected");
+    ck(nvs() == beforeWrongKind,
+       "rejecting a malformed boolean leaves NVS untouched");
   }
 
   // --- the real thing: wipe everything, restore, and compare
