@@ -12,7 +12,7 @@ Import the recovery package, preserve the existing TamaPoke engineering state, s
 - tools/emu/tests/paint_test.cpp, test runner and emulator touch/menu coverage: Paint regression and menu routing.
 - docs/tamapoke/, root ROADMAP.md, STATUS.md, and this handoff: recovered project knowledge, accepted/rejected decisions, product milestones, verification evidence, and continuation.
 
-The current continuation is authorized for local source work and local commits without a PR. It changes the Battle/mess hit test, Paint boundary clipping, secondary Gym/Pokédex text color, compiler warnings and diagnostics, generated dex sentinel initialization, SensorLib API use, and focused regressions. Changes remain in the working diff because the shared `.git` worktree metadata is read-only here (`git add` could not create `index.lock`). The current complete suite and clean target build both pass.
+The current continuation is authorized for local source work and local commits without a PR. It changes the Battle/mess hit test, Paint boundary clipping, secondary Gym/Pokédex text color, compiler warnings and diagnostics, generated dex sentinel initialization, SensorLib API use, and focused regressions. These changes are committed locally; the current complete suite and clean target build both pass. No remote action was taken.
 
 The original public main remains at 6cd04669572fb2980d8520a74ed7f5a4c86dbadb. PR #8 and the local Paint build-fix branch remain separate. Recovery contents, generated sprite files, preview images, build logs, and the new firmware image stay under ignored local-only storage.
 

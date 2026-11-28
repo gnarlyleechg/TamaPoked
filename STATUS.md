@@ -8,7 +8,7 @@
 - Repository: gnarlyleechg/TamaPoked (public).
 - Assignment-start checkout: branch `codex/tamapoke-v324-development-candidate-2026-11-27`, local HEAD `021a884da957fb2242df590ad4b6fe734da6ab65`.
 - Integration branch: codex/tamapoke-paint-integration-2026-11-27.
-- Separate local review branch: `codex/tamapoke-v324-development-candidate-2026-11-27`, based on the same v3.24 source HEAD. Standing owner authorization permits local source edits and commits without a PR; no remote actions are authorized. Changes remain in the working diff because the worktree's shared `.git` metadata is read-only in this environment (`index.lock: Permission denied`).
+- Separate local review branch: `codex/tamapoke-v324-development-candidate-2026-11-27`, based on the same v3.24 source HEAD. Standing owner authorization permits local source edits and commits without a PR; the current candidate changes are committed locally. No remote actions are authorized.
 - Selected full-game base: PR #6 at 7d904449cd186eedaabe51a8157b24186747e6d3.
 - Paint source commit: d42284197145c7b475279746ddf52aad527b662b.
 - Read-only remote `kids-version` SHA at start and closeout: `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43` (unchanged).
