@@ -80,3 +80,10 @@ Next: continue the emulator quality pass on the current local build, especially 
 - ESP Clang 21.1.3 / Xtensa GCC 15.2.0 header syntax check with `-Wall -Wextra -fsyntax-only` passed for changed save code and tests; `git diff --check` passed. Runtime regressions and firmware build remain pending because WSL2 returns `WSL_E_ACCESSDENIED`, and Arduino CLI/PlatformIO are unavailable.
 - GitHub read-only API refreshed remote heads: `kids-version` `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43`, `main` `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`. Official SpriteCollab source-path checks found no credit files for the 17 listed missing packs; no artwork was imported.
 - Next task: run focused save regressions, the full native suite, and the pinned target compile from the verified WSL2 environment. No hardware or batteries connected; no remote changes.
+
+## Duplicate-field save guard — 2026-11-28
+
+- Current source/test HEAD at implementation close: `91e20b339f80c9fde03bc3983420251727921390`, local branch `codex/tamapoke-v324-development-candidate-2026-11-27`.
+- Known duplicate backup records now fail validation before NVS mutation; regression covers a checksum-valid duplicate key and unchanged emulator storage. The available Xtensa-targeted Clang syntax check (`-Wall -Wextra -fsyntax-only`) and `git diff --check` passed. No runtime suite ran.
+- WSL2 returns `WSL_E_ACCESSDENIED`; emulator, regression execution, and pinned firmware build remain pending. Remote branch SHA values are refreshed in STATUS.md; no remote changes.
+- Next: execute focused and full native regressions and compile the pinned target when WSL2 is available. Physical testing remains out of scope.

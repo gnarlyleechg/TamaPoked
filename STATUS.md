@@ -91,3 +91,12 @@ Continue hands-on emulator review and targeted save/Paint reliability work. In p
 - Read-only GitHub API lookups refreshed the remote heads: `kids-version` `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43`, `main` `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`; both match the prior known values. No remote write was made.
 - Current official SpriteCollab default-branch lookups returned 404 for the `sprite/NNNN/credits.txt` path of each remaining missing species: 514, 516, 520, 522, 523, 538, 558, 564, 565, 591, 592, 616, 626, 732, 735, 756, 765. No asset or credit record was available to import; all remain missing and restricted art stays local.
 - Synchronization: **LOCAL ONLY**. Next task: once WSL2 is available, execute the focused save tests, the full regression suite, and the pinned ESP32-S3 build against current HEAD.
+
+## Duplicate-field import guard — 2026-11-28
+
+- Current source/test commit: `91e20b339f80c9fde03bc3983420251727921390` on the local development candidate.
+- `saveImport()` now rejects repeated records for any known save key during pass-one validation. Generated exports contain one record per key; accepting duplicates made the restored value depend on record order. A regression builds a checksum-valid duplicate `init` record and checks rejection leaves the emulator NVS map unchanged.
+- ESP Clang 21.1.3 targeting Xtensa ESP32-S3 with Xtensa GCC 15.2.0 headers parsed `save.cpp` and `tools/emu/tests/save_test.cpp` using `-Wall -Wextra -fsyntax-only`; exit 0, no diagnostics. `git diff --check` passed. The test executable was not run.
+- WSL2 still returns `WSL_E_ACCESSDENIED`; the regression suite, complete native suite, current emulator rebuild, and pinned ESP32-S3 compile remain unverified on this source state. Do not treat the historical 50-suite run or earlier firmware build as current proof.
+- Read-only remote SHA refresh remains `kids-version` `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43` and `main` `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`. No remote writes, hardware access, battery connection, paid service, or physical test.
+- Next task: run focused save regressions and the full Linux-native suite as soon as the verified WSL2 environment is accessible, then build the pinned ESP32-S3 target.
