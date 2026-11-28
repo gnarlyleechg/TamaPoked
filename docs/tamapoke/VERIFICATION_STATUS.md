@@ -8,7 +8,8 @@
 - Corrected confirmed project diagnostic format mismatches, generated dex-0 sentinel fields (including `tools/gen_dex.py`), mixed enum fallbacks, volatile head/tail initialization, deprecated SensorLib API use, unused code, and bounded formatting warnings.
 - Updated the emulator touch stub for SensorLib's `TouchPoints` API and migrated the RTC include to `RtcDrv.hpp`.
 - `tools/gen_dex.py` ran successfully with the pinned local Python and deterministically regenerated only the sentinel initializer; `git diff --check` passed.
-- The touch-test state leak was corrected; focused touch/Paint suites passed, followed by the complete 48-suite Linux-native suite. Continued reliability work then added real SD-backup coverage and a Paint long-stroke regression; the latest full run passed **49 suites, 0 failed**.
+- The touch-test state leak was corrected; focused touch/Paint suites passed, followed by SD-backup and Paint long-stroke coverage. The latest full run passed **50 suites, 0 failed**, including pet NVS failure/retry handling.
+- `nvs_write_test` injects a failed first-boot `init` marker write and a failed pet field write, confirms the save remains pending, confirms retries are rate-limited, and verifies the updated value after a successful retry and reload.
 - Added `visual_test.cpp`, which checks actual framebuffer color in Gym locked labels, Gym level text, and the Pokédex page count. Its negative control failed when the previous pale `UI_TRACK` color was substituted, then passed with `UI_TEXT_MUTED` restored.
 - Initialized the touch-release coordinates after the target compiler identified a genuine `-Wmaybe-uninitialized` warning in `handleTouch()`.
 
@@ -41,8 +42,8 @@ The code-level Paint tests run firmware sources against emulator hardware stubs.
 
 ## Current verification run
 
-- Latest `bash tools/emu/tests/run.sh`: 49 suites passed, 0 failed on the current candidate; includes visual framebuffer checks, save-backup recovery, and sparse long-stroke Paint coverage.
-- Clean `arduino-cli --config-file /home/justinlabove/.cache/tamapup-rc-compile-20261127/arduino-cli.yaml compile --warnings all --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB --build-path /tmp/tamapoke-esp32-verify-20261128-02/build /tmp/tamapoke-esp32-verify-20261128-02/TamaPoke`: compiler exited 0. It emitted 56 pinned dependency warnings and zero project warnings; app uses 59% flash and globals use 25% RAM. The full build log and generated firmware binaries are ignored under `local-only/review-v324-paint-current/verification-20261128/`. The wrapper's final zero-warning count returned a shell no-match status after copying artifacts; the compiler itself succeeded and its full log is saved.
+- Latest Linux-native `bash tools/emu/tests/run.sh`: **50 suites passed, 0 failed**. Focused `bash tools/emu/tests/run.sh nvs_write`: **1 passed, 0 failed**. The full suite includes visual framebuffer, save-backup recovery, and sparse long-stroke Paint coverage.
+- Pinned build using Arduino CLI 1.6.0 and ESP32 core 3.3.10: `arduino-cli --config-file /home/justinlabove/.cache/tamapup-rc-compile-20261127/arduino-cli.yaml compile --warnings all --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB --build-path /tmp/tamapoke-esp32-save-retry-20261128/build /tmp/tamapoke-esp32-save-retry-20261128/TamaPoke` exited 0. Program use 1,868,723/3,145,728 bytes (59%); globals 82,108/327,680 bytes (25%); 56 dependency warnings and zero project-source warnings. The log, app image, merged image, and SHA-256 record are ignored under `local-only/review-v324-paint-current/verification-20261128/`. Compile only; no hardware flash.
 - `git diff --check`: passed; Git reports only expected LF-to-CRLF working-copy advisories for selected files.
 
 ## Compiler warning review

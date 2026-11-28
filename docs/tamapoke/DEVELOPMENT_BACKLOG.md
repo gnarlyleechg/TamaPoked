@@ -12,8 +12,9 @@ This backlog records follow-up work. It is not approval to publish, spend money,
 - Fixed the Battle/mess touch-target overlap, Paint outside-boundary stroke clipping, and Gym/Pokédex secondary-text contrast; added touch, Paint, and framebuffer regression coverage.
 - Added a host regression around the real SD backup implementation for generation rotation, corrupt-newest fallback, short writes, rename failure, and managed-file deletion boundaries.
 - Added Paint coverage for a long fast stroke between sparse touch samples, canvas clipping, and whole-stroke Undo.
-- Ran the complete suite from a clean Linux-native copy in WSL2: **49 suites passed, 0 failed**. Focused Paint suite: **1 passed, 0 failed**.
-- Fresh pinned ESP32-S3 compile exited 0: app 1,867,719/3,145,728 bytes (59%), globals 82,100/327,680 bytes (25%), 56 pinned dependency warnings and zero project-source warnings. Logs and images are in ignored `local-only/review-v324-paint-current/verification-20261128/`.
+- Added `nvs_write_test`: pet saves verify all Preferences write results, preserve pending state on failure, retry the first-run marker, and throttle retry attempts to one per minute. A failed field write followed by recovery persists the new value through reload.
+- Ran the complete suite from Linux-native WSL2 storage: **50 suites passed, 0 failed**. Focused NVS regression: **1 passed, 0 failed**; focused Paint suite: **1 passed, 0 failed**.
+- Fresh pinned ESP32-S3 compile exited 0: program use 1,868,723/3,145,728 bytes (59%), globals 82,108/327,680 bytes (25%), 56 dependency warnings and zero project-source warnings. Save-retry build log, app, merged image and hashes are in ignored `local-only/review-v324-paint-current/verification-20261128/`.
 
 ## Current local development candidate — verified, local only
 
