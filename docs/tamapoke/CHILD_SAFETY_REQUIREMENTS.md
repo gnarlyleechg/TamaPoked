@@ -17,7 +17,7 @@ This is an engineering risk record, not a safety certification. A recovered owne
 
 | Risk | Evidence needed before closure |
 |---|---|
-| Battery mismatch, reversed polarity, excessive charge voltage/current, or thermal event | Identify the exact pack and protection, connector/polarity, authoritative limits, and AXP2101 reset/run behavior; verify with qualified review and instrumented evidence before connecting or charging. |
+| Battery mismatch, reversed polarity, excessive charge voltage/current, ineffective temperature sensing, or thermal event | Identify the exact pack and protection, connector/polarity, authoritative limits, AXP2101 reset/run behavior, and whether the battery thermistor is active in the charger path; verify with qualified review and instrumented evidence before connecting or charging. |
 | Pouch compression, puncture, abrasion, or seam/fastener damage | Confirm the pack, use an inert surrogate first, verify non-compressing cradle and keep-outs, then complete appropriate qualified physical review. |
 | Loose or accessible small parts; shell opens | Tool-access and retention review for screws, inserts, actuator, band, card, and internal components under suitable criteria. |
 | Broken glass, sharp PETG, loop/boss failure, or snag | Verify edge protection, rounded surfaces, layer-aware strength, loop behavior, and inspection after qualified physical checks. |
@@ -27,7 +27,7 @@ This is an engineering risk record, not a safety certification. A recovered owne
 
 ## Battery gate
 
-Recorded evidence includes a seller-claimed 4.2 V pack limit and an AXP2101 calculation of 4.221 V. The exact battery and authoritative datasheet remain unknown, and a proposed firmware patch is not verified. Keep the battery disconnected; do not charge it based on this record.
+Recorded evidence includes a seller-claimed 4.2 V pack limit and an AXP2101 calculation of 4.221 V. The exact battery and authoritative datasheet remain unknown. A source review found that the pinned XPowersLib 0.3.3 AXP2101 initializer disables TS-pin battery-temperature monitoring by default. Waveshare's board schematic also labels an RP4 10 kOhm thermistor and shows the PMU TS pin, but the precise sensor-to-pack thermal coupling and exact board revision have not been verified. The firmware does not set charge target voltage or current. Until a qualified reviewer resolves the battery, thermistor, charger setting, and pack protection questions, keep the battery disconnected; do not connect or charge it based on this record.
 
 ## Enclosure and child-use gate
 

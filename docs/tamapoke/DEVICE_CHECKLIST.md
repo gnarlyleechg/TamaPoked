@@ -58,6 +58,7 @@ No device or physical checklist item has been completed by this software review.
 
 - [ ] Identify exact pack model, chemistry, protection, connector, polarity, and authoritative charge limits.
 - [ ] Verify AXP2101 reset/run settings against those limits and resolve the recorded 4.221 V vs. 4.2 V discrepancy.
+- [ ] Verify the exact board's RP4 thermistor wiring and thermal relationship to the pack; verify whether the pinned XPowersLib initialization disables charger temperature monitoring and define a qualified safe configuration.
 - [ ] Obtain independent qualified electrical review before connecting or charging a pack.
 - [ ] Define and complete qualified temperature, sound, retention, small-part, access, drop, and abuse checks.
 - [ ] Obtain the applicable safety and owner approval before child use.
