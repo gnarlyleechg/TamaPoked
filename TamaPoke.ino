@@ -28,6 +28,7 @@
 #include "training_scenes.h"
 #include "textured_scenes.h"
 #include "painted_scenes.h"
+#include "companion.h"
 #include "sprite_runs.h"
 #include "sprite_fit.h"
 #include "badges.h"
@@ -76,7 +77,14 @@ struct {
   uint32_t lastWalkFrame = 0, walkElapsed = 0, moodSince = 0;
   PetMood mood = MOOD_HAPPY;
   float x = 233, targetX = 233;
+  uint8_t fx = 0;       // companion::Fx of a gesture in progress (e.g. a little shake)
 } beh;
+// Living Companion V1 state. All of it is RAM only; nothing here is saved.
+companion::Director cmpDir;
+companion::Greeter cmpGreet;
+companion::Overlay cmpOv;      // a greeting / caress / activity reaction in progress
+uint8_t cmpPrevScreen = 0, cmpSeenActSeq = 0;
+uint32_t cmpLastPurr = 0;
 #define PET_GROUND 304  // linea de suelo de la mascota
 PmdMon galleryPmd;  // original animated fallback
 SdPortrait galleryPortrait;
@@ -793,6 +801,9 @@ void setup() {
     Serial.println("RTC sin hora: sembrado, sin progresion offline esta vez");
   }
   pet.syncClock(e);
+  // welcome home after a long power-off (capped at the two weeks syncClock applies,
+  // so the millisecond figure can never wrap a 32-bit counter)
+  cmpGreet.bootAway(millis(), (pet.awayMinutes > 14UL * 24 * 60 ? 14UL * 24 * 60 : pet.awayMinutes) * 60000UL);
 
   audioBegin();  // ES8311 + I2S + amplificador (suena un jingle de arranque)
 
@@ -833,15 +844,10 @@ void loop() {
   bool evoReady = pet.wantEvolveButton();
   if (evoReady && !wasEvoReady) sfxPlay(SFX_MEDAL);
   wasEvoReady = evoReady;
-  // aviso sombrio cuando el bicho esta a punto de escaparse por abandono
-  static bool wasRunReady = false;
-  bool runReady = pet.canRunawayNow();
-  if (runReady && !wasRunReady) sfxPlay(SFX_DENY);
-  wasRunReady = runReady;
-
   if (!pet.awaitingStarter()) sdBackupTick(rtcEpoch(), now);   // kids build: one SD backup per real day (never of an empty save)
 
   handleTouch();
+  companionLoop(now);
   handleSerial();
   ensureMon();
 
@@ -1141,14 +1147,8 @@ void handleSerial() {
   } else if (line == "BYE") {
     pet.startFarewell();
     Serial.println("DONE");
-  } else if (line == "RUN") {
-    pet.startRunaway();
-    Serial.println("DONE");
   } else if (line == "BEEP") {
     sfxPlay(SFX_HATCH);  // prueba de audio
-    Serial.println("DONE");
-  } else if (line == "ABANDON") {
-    pet.dbgRunawayReady();  // fuerza el estado "lista para escaparse" (test del boton)
     Serial.println("DONE");
   } else if (line == "EXPORT") {
     // Prints the whole save as a block of IMPORT commands. Pasting that block
@@ -2157,22 +2157,17 @@ void onTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return;
   }
+  companionInterrupt();   // a direct touch always outranks anything spontaneous
   // boton de evolucion: abre el dialogo evolucionar/mantener
   if (pet.wantEvolveButton() && x >= EVO_BTN_X && x <= EVO_BTN_X + EVO_BTN_W &&
       y >= EVO_BTN_Y && y <= EVO_BTN_Y + EVO_BTN_H) {
     choiceKind = 1; choiceUntil = millis() + 12000;
     return;
   }
-  // botones de final (mismo recuadro): escapada directa; despedida abre dialogo.
-  //
-  // The runaway does NOT ask, deliberately. A pet you have to authorise to
-  // leave is not really at stake, and neglect having teeth is the whole premise.
-  // What was actually wrong is that a night's sleep could reach this state at
-  // all -- fixed where it belongs, in the drain, by having the creature put
-  // itself to bed (Pet::tick, autoSleep).
+  // boton de despedida (mismo recuadro): abre el dialogo. There is no runaway
+  // ending any more -- neglect never takes the creature away.
   if (x >= FAR_BTN_X && x <= FAR_BTN_X + FAR_BTN_W &&
       y >= FAR_BTN_Y && y <= FAR_BTN_Y + FAR_BTN_H) {
-    if (pet.canRunawayNow()) { pet.startRunaway(); return; }
     if (pet.wantFarewellButton()) { choiceKind = 2; choiceUntil = millis() + 12000; return; }
   }
   for (int i = 0; i < BTN_COUNT; i++) {
@@ -2198,7 +2193,7 @@ void onTap(int16_t x, int16_t y) {
   // tocar al bicho = caricia
   if (inPetZone(x, y)) {
     pet.caress();
-    if (!pet.sleeping) sfxPlay(SFX_PURR);
+    companionPet();
   }
 }
 
@@ -2620,7 +2615,6 @@ void render() {
     drawSideButtons();
     drawCelebration();
     if (pet.wantEvolveButton()) drawEvolveButton();        // CTA rojo: evolucionar
-    else if (pet.canRunawayNow()) drawRunawayButton();     // CTA sombrio: escapada (abandono)
     else if (pet.wantFarewellButton()) drawFarewellButton();  // CTA dorado: despedida
   }
 
@@ -3936,6 +3930,7 @@ static void btlLinkPoll() {
   if (lan.state == LINK_DONE && !btlOver) {
     btlOver = true;
     btlWon = lan.youWon;
+    pet.noteActivity(btlWon);
     audioMusic(btlWon ? MUS_VICTORY : MUS_NONE);
     if (btlWon) sfxPlay(SFX_VICTORY);
     btlSay("%s", btlWon ? T(S_BTL_WIN) : T(S_BTL_LOSE));
@@ -4051,6 +4046,7 @@ static void btlResolve(uint8_t yourMove) {
   if (btlFoe.fainted() || btlYou.fainted()) {
     btlOver = true;
     btlWon = btlFoe.fainted();
+    pet.noteActivity(btlWon);   // companion: celebrate a win, encourage after a loss
     btlNewBadge = false;
     btlTrainGain = 0;
     if (btlWon && btlTrainer >= 0 && !pet.hasBadge(btlRegion, btlTrainer, btlHard)) {
@@ -7230,22 +7226,6 @@ void drawFarewellButton() {
   gfx->print(buf);
 }
 
-// boton-CTA sombrio de escapada por abandono: "<nombre> se siente abandonado..."
-// (final triste: azul-gris oscuro, latido lento y apagado)
-void drawRunawayButton() {
-  uint32_t now = millis();
-  int p = (int)(3 * sinf(now * 0.003f));
-  int x = FAR_BTN_X - p, y = FAR_BTN_Y - p, w = FAR_BTN_W + 2 * p, h = FAR_BTN_H + 2 * p;
-  gfx->fillRoundRect(x, y, w, h, 16, C565(0x3a, 0x44, 0x5a));
-  gfx->drawRoundRect(x, y, w, h, 16, C565(0x70, 0x80, 0x98));
-  char buf[52];
-  const char *nm = pet.nick[0] ? pet.nick : DEX_TBL[pet.speciesId].name;
-  snprintf(buf, sizeof(buf), T(S_RUNAWAY_BTN), nm);
-  gfx->setTextColor(C565(0xc8, 0xd2, 0xe0));
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - (int)strlen(buf) * 6, y + h / 2 - 8);
-  gfx->print(buf);
-}
 
 // animacion epica de evolucion: halo radial + rayos giratorios + parpadeo del
 // sprite acelerando + chispas que salen disparadas + fogonazo final
@@ -7440,41 +7420,122 @@ void drawPmdAct(uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool 
   drawPmdActM(pmd, actId, cx, groundY, t, loop, sil, maxS);
 }
 
-// elige el siguiente capricho del bicho cuando esta contento
-void behNext() {
-  uint32_t now = millis();
-  beh.t0 = now;
-  int r = random(100);
-  if (r < 35 && (pmd.has(PMD_WALKL) || pmd.has(PMD_WALKR))) {
-    const int target = 150 + random(176);
-    const uint8_t walk = target > beh.x ? PMD_WALKR : PMD_WALKL;
-    if (fabsf(target - beh.x) >= 24 && pmd.has(walk)) {
-      beh.mode = 1;
-      beh.targetX = target;
-      beh.lastWalkFrame = now;
-      beh.walkElapsed = 0;
-      beh.until = now + 15000;
-      return;
-    }
-  } else if (r < 60) {
-    // gesto aleatorio entre los disponibles
-    // (Hop fuera: salta demasiado alto; Sit fuera: mira hacia atras)
-    static const uint8_t flair[] = { PMD_POSE, PMD_NOD, PMD_BREATH };
-    uint8_t pick[3], n = 0;
-    for (uint8_t f : flair)
-      if (pmd.has(f)) pick[n++] = f;
-    if (n) {
-      beh.mode = 2;
-      beh.act = pick[random(n)];
-      beh.until = now + pmdActTotalMs(pmd.acts[beh.act]);
-      return;
+// ---------- Living Companion V1 (decisions live in companion.h) ----------
+
+// bit n set = the creature has clip n; ms[n] = that clip's length in ms
+static void cmpPmdInfo(uint16_t &mask, uint32_t *ms) {
+  mask = 0;
+  for (uint8_t a = 0; a < PMD_NACTS; a++) {
+    ms[a] = 0;
+    if (pmd.has(a)) { mask |= (uint16_t)(1u << a); ms[a] = pmdActTotalMs(pmd.acts[a]); }
+  }
+}
+
+static uint8_t cmpNeed() {
+  companion::Vitals v = { pet.fullness, pet.energy, pet.hygiene, pet.joy, pet.sleeping, pet.isEgg() };
+  return companion::needOf(v);
+}
+
+// The on-screen box of a clip, scaled exactly as drawPmdActM scales it. The
+// drawing code clamps against it and the clipping test measures against it.
+bool pmdActBox(PmdMon &m, uint8_t actId, uint8_t maxS, int &w, int &h) {
+  const PmdAct &a = m.acts[actId];
+  if (!a.frames || !a.w || !a.h) return false;
+  const uint8_t s = spriteFitScale(m.acts[PMD_IDLE].h, a.w, a.h, maxS, 255, 255);
+  if (!s) return false;
+  w = a.w * s;
+  h = (a.base ? a.base : a.h) * s;
+  return true;
+}
+
+// Starts a reaction unless something of higher priority is already playing.
+bool companionOffer(uint8_t kind) {
+  if (!pmd.loaded || pet.isEgg() || pet.sleeping || pet.ceremony || pet.evolving() || pet.eating()) return false;
+  uint16_t mask; uint32_t ms[PMD_NACTS];
+  cmpPmdInfo(mask, ms);
+  const uint32_t now = millis();
+  const companion::Anim a = companion::planReaction(kind, mask, ms, now, cmpOv.petFlip & 1);
+  if (!cmpOv.offer(a, now)) return false;
+  beh.mode = 0; beh.fx = 0; beh.t0 = now;
+  beh.until = now + a.dur + 600;          // then a quiet moment, not an instant new gesture
+  return true;
+}
+
+// A direct touch outranks everything spontaneous or automatic.
+void companionInterrupt() {
+  cmpGreet.cancel();
+  if (cmpOv.cur.prio < companion::P_CARESS) cmpOv.cancel();
+  if (beh.mode == 2) { beh.mode = 0; beh.fx = 0; beh.until = millis() + 1500; }
+}
+
+// A caress: one short affectionate reaction + the existing heart and purr.
+// Rapid tapping still earns the hearts and bond (Pet::caress) but does not
+// restart a reaction that is still in its first 60%.
+void companionPet() {
+  if (pet.sleeping || pet.isEgg() || pet.ceremony) return;
+  const uint32_t now = millis();
+  const companion::Anim &c = cmpOv.cur;
+  if (c.kind == companion::RX_PET && c.active(now) && now - c.t0 < c.dur * 6 / 10) return;
+  cmpOv.petFlip ^= 1;
+  const bool started = companionOffer(companion::RX_PET);
+  if ((started || !pmd.loaded) && now - cmpLastPurr >= 900) { sfxPlay(SFX_PURR); cmpLastPurr = now; }
+}
+
+// Per-frame bookkeeping: detects a return home and a return from an activity.
+void companionLoop(uint32_t now) {
+  // lastInteract can be stamped a hair after `now` was read this iteration
+  cmpGreet.observe(now, lastInteract > now ? 0 : now - lastInteract);
+  if (pet.sleeping || pet.isEgg()) cmpGreet.cancel();   // never woken to be greeted
+  const uint8_t cur = uiCurrentScreen();
+  if (cur == SCR_MAIN && cmpPrevScreen != SCR_MAIN) {
+    const bool fromActivity = cmpPrevScreen == SCR_BATTLE || cmpPrevScreen == SCR_WIN || cmpPrevScreen == SCR_GAME;
+    if (fromActivity && pet.activitySeq != cmpSeenActSeq) {
+      if (companionOffer(pet.activityGood ? companion::RX_CELEBRATE : companion::RX_ENCOURAGE) && pet.activityGood)
+        sfxPlay(SFX_HEART);
     }
   }
-  beh.mode = 0;
-  beh.until = now + 2000 + random(3000);
+  if (cur == SCR_MAIN) cmpSeenActSeq = pet.activitySeq;  // results noted elsewhere are not "just returned"
+  cmpPrevScreen = cur;
+}
+
+// elige el siguiente capricho del bicho cuando esta contento
+void behNext() {
+  const uint32_t now = millis();
+  beh.t0 = now;
+  beh.fx = 0;
+  uint16_t mask; uint32_t ms[PMD_NACTS];
+  cmpPmdInfo(mask, ms);
+  const uint8_t need = cmpNeed();
+  const companion::Profile pr = companion::adjustFor(companion::profileFor(pet.speciesId), (companion::Need)need);
+  const companion::Beat b = companion::nextBeat(cmpDir, pr, (companion::Need)need, mask, ms, (int)beh.x, now,
+                              (uint32_t)random(0x7fffffff), (uint32_t)random(0x7fffffff), (uint32_t)random(0x7fffffff));
+  if (b.kind == companion::BEAT_WALK) {
+    beh.mode = 1;
+    beh.targetX = b.targetX;
+    beh.lastWalkFrame = now;
+    beh.walkElapsed = 0;
+    beh.until = now + b.durationMs;
+  } else if (b.kind == companion::BEAT_GESTURE) {
+    beh.mode = 2;
+    beh.act = b.act;
+    beh.fx = b.fx;
+    beh.until = now + b.durationMs;
+  } else {
+    beh.mode = 0;
+    beh.until = now + b.durationMs;
+  }
 }
 
 #ifndef ARDUINO
+// Read-only windows onto the creature's behaviour, for host tests and the
+// recorder. They compile out of the firmware image.
+uint8_t emuBehMode() { return beh.mode; }
+uint8_t emuBehAct() { return beh.act; }
+uint8_t emuBehFx() { return beh.fx; }
+float emuBehX() { return beh.x; }
+void emuSetBehX(float x) { beh.x = x; beh.targetX = x; beh.mode = 0; beh.until = millis() + 100000; }
+int emuLastPetPx = 0, emuLastPetPy = 0;
+uint8_t emuLastPetAct = 0;
 void emuWalkPilot(int x, bool right, uint32_t elapsed) {
   const uint32_t now = millis();
   beh.x = x;
@@ -7485,6 +7546,53 @@ void emuWalkPilot(int x, bool right, uint32_t elapsed) {
   beh.walkElapsed = elapsed;
 }
 #endif
+// A quiet, wordless hint of what the creature wants. Appears for a few seconds
+// out of every several, never flashes, and carries no text or alarm.
+void drawNeedCue(uint32_t now, uint8_t need, int cx, int ground) {
+  int bw = 0, bh = 0;
+  if (!pmdActBox(pmd, PMD_IDLE, 5, bw, bh)) return;
+  const int top = ground - bh;
+  if (need == companion::NEED_HUNGRY) {            // a berry it is thinking about
+    const int ph = companion::cuePhase(now, 11000, 2600);
+    if (ph < 0) return;
+    const int edge = ph < 500 ? ph : (1000 - ph < 500 ? 1000 - ph : 500);   // grow in, shrink out
+    const int bob = (int)(3 * sinf(ph * 0.012f));
+    const int x = cx + 36, y = top - 26 - bob;
+    const int R = 4 + edge * 18 / 500;             // thought bubble, up to 22 px
+    gfx->fillCircle(x - 26, y + 30, 3, UI_WHITE);  // the two small trailing bubbles
+    gfx->fillCircle(x - 17, y + 19, 5, UI_WHITE);
+    gfx->fillCircle(x, y, R, UI_WHITE);
+    gfx->drawCircle(x, y, R, C565(170, 175, 190));
+    const int r = edge * 13 / 500;                 // the berry inside it
+    if (r >= 2) {
+      gfx->fillCircle(x, y + 1, r, C565(194, 56, 51));
+      if (r > 5) {
+        gfx->fillCircle(x - r / 3, y - r / 3, 1, C565(250, 220, 210));
+        gfx->drawLine(x, y + 1 - r, x + 4, y - r - 3, C565(74, 128, 48));
+      }
+    }
+  } else if (need == companion::NEED_SLEEPY) {     // soft z's drifting up
+    const int ph = companion::cuePhase(now, 7000, 3400);
+    if (ph < 0) return;
+    gfx->setTextColor(inkColor());
+    gfx->setTextSize(3);
+    gfx->setCursor(cx + bw / 2 - 10, top + 30 - ph / 50);
+    gfx->print("z");
+    if (ph > 280) {
+      gfx->setTextSize(4);
+      gfx->setCursor(cx + bw / 2 + 6, top + 6 - (ph - 280) / 50);
+      gfx->print("z");
+    }
+  } else if (need == companion::NEED_DIRTY && beh.mode == 2 && beh.fx == companion::FX_SHAKE) {
+    for (int i = 0; i < 4; i++) {                  // a few specks shaken loose
+      const int side = (i & 1) ? 1 : -1;
+      const int x = cx + side * (bw / 2 + 4 + i * 5);
+      const int y = ground - bh / 2 + (i * 17) % 30 - 15 + (int)((now / 90 + i) % 3) * 2;
+      gfx->fillRect(x, y, 3, 3, C565(140, 110, 70));
+    }
+  }
+}
+
 void drawPetPMD() {
   uint32_t now = millis();
 
@@ -7495,61 +7603,101 @@ void drawPetPMD() {
   if (evoPmd.loaded) evoPmd.unload();  // termino la evolucion: libera la forma anterior
 
   const PetMood mood = pet.mood();
+  // HAPPY and SAD share one calm body-language path: "sad" is no longer a
+  // flinching HURT pose, it is the same relaxed creature showing a quiet need.
+  const bool calm = (mood == MOOD_HAPPY || mood == MOOD_SAD);
+  const bool wasCalm = (beh.mood == MOOD_HAPPY || beh.mood == MOOD_SAD);
   if (mood != beh.mood) {
     beh.mood = mood;
     beh.moodSince = now;
-    beh.mode = 0;
-    beh.t0 = now;
-    beh.until = now + 2000;
+    if (!(calm && wasCalm)) {
+      beh.mode = 0;
+      beh.fx = 0;
+      beh.t0 = now;
+      beh.until = now + 2000;
+    }
   }
+  const uint8_t need = calm ? cmpNeed() : (uint8_t)companion::NEED_NONE;
 
   uint8_t act = PMD_IDLE;
   uint32_t elapsed = now - beh.t0;
   bool loop = true;
-  if (mood != MOOD_HAPPY) {
+  int offX = 0, offY = 0;
+  if (!calm) {
+    cmpOv.cancel();                       // sleeping / eating own the creature
     elapsed = now - beh.moodSince;
-    const uint8_t pose = mood == MOOD_SLEEPING ? PMD_SLEEP :
-                         mood == MOOD_EATING ? PMD_EAT : PMD_HURT;
+    const uint8_t pose = mood == MOOD_SLEEPING ? PMD_SLEEP : PMD_EAT;
     if (pmd.has(pose)) act = pose;
   } else {
-    if (now > beh.until) behNext();
-    elapsed = now - beh.t0;
-    if (beh.mode == 1) {
-      const float distance = beh.targetX - beh.x;
-      const uint8_t walk = distance > 0 ? PMD_WALKR : PMD_WALKL;
-      const uint32_t sinceFrame = now - beh.lastWalkFrame;
-      // Pause through a hidden screen or a long stall rather than jumping.
-      const uint32_t delta = sinceFrame > 250 ? 0 : sinceFrame;
-      if (pmd.has(walk)) {
-        // One loop covers a fixed stretch of floor at the authored cadence.
-        const float step = 44.0f * delta / pmdActTotalMs(pmd.acts[walk]);
-        if (step < fabsf(distance)) {
-          beh.x += distance > 0 ? step : -step;
-          beh.lastWalkFrame = now;
-          beh.walkElapsed += delta;
-          act = walk;
-          elapsed = beh.walkElapsed;
-        } else {
-          beh.x = beh.targetX;
+    // welcome home: only on a clear moment, never over care, never over sleep
+    if (cmpGreet.pending) {
+      const bool careBusy = bathUntil || pet.showHeart() || (feedMenuUntil && now < feedMenuUntil) ||
+                            (choiceKind && now < choiceUntil) || confirmUntil;
+      if (cmpGreet.take(now, !careBusy && !cmpOv.active(now), pet.sleeping) &&
+          companionOffer(companion::RX_GREET))
+        sfxPlay(SFX_HEART);
+    }
+    if (cmpOv.active(now)) {
+      act = cmpOv.cur.act;
+      elapsed = now - cmpOv.cur.t0;
+      offX = companion::swayX(cmpOv.cur, now);
+      offY = companion::bobY(cmpOv.cur, now);
+    } else {
+      if (now > beh.until) behNext();
+      elapsed = now - beh.t0;
+      if (beh.mode == 1) {
+        const float distance = beh.targetX - beh.x;
+        const uint8_t walk = distance > 0 ? PMD_WALKR : PMD_WALKL;
+        const uint32_t sinceFrame = now - beh.lastWalkFrame;
+        // Pause through a hidden screen or a long stall rather than jumping.
+        const uint32_t delta = sinceFrame > 250 ? 0 : sinceFrame;
+        if (pmd.has(walk)) {
+          // One loop covers a fixed stretch of floor at the authored cadence.
+          const float step = 44.0f * delta / pmdActTotalMs(pmd.acts[walk]);
+          if (step < fabsf(distance)) {
+            beh.x += distance > 0 ? step : -step;
+            beh.lastWalkFrame = now;
+            beh.walkElapsed += delta;
+            act = walk;
+            elapsed = beh.walkElapsed;
+          } else {
+            beh.x = beh.targetX;
+          }
         }
+        if (act == PMD_IDLE) {
+          beh.mode = 0;
+          beh.t0 = now;
+          beh.until = now + 2000;
+          elapsed = 0;
+        }
+      } else if (beh.mode == 2 && pmd.has(beh.act)) {
+        act = beh.act;
+        loop = (beh.fx == companion::FX_SHAKE);
+        if (beh.fx == companion::FX_SHAKE)       // a small, quick shake: +-3 px
+          offX = (int)lroundf(3.0f * sinf((now - beh.t0) * 0.045f));
       }
-      if (act == PMD_IDLE) {
-        beh.mode = 0;
-        beh.t0 = now;
-        beh.until = now + 2000;
-        elapsed = 0;
+      if (need == companion::NEED_SLEEPY && act == PMD_IDLE) {
+        elapsed /= 2;                            // moves in slow motion...
+        offY += 2;                               // ...and sits a little low
       }
-    } else if (beh.mode == 2 && pmd.has(beh.act)) {
-      act = beh.act;
-      loop = false;
     }
   }
 
-  drawPmdAct(act, (int)beh.x, PET_GROUND, elapsed, loop, false, 5);
+  // Keep the whole sprite inside the round panel, whatever clip is playing.
+  int px = (int)beh.x + offX;
+  const int py = PET_GROUND + offY;
+  {
+    int bw, bh;
+    if (pmdActBox(pmd, act, 5, bw, bh)) px = companion::clampCenterX(px, py, bw, bh);
+  }
+#ifndef ARDUINO
+  emuLastPetPx = px; emuLastPetPy = py; emuLastPetAct = act;
+#endif
+  drawPmdAct(act, px, py, elapsed, loop, false, 5);
   if (mood == MOOD_EATING && act == PMD_IDLE) {
     // Some forms never received an Eat clip. Show the berry being eaten
     // alongside their own idle art, including when the pet is shiny.
-    const int x = (int)beh.x + 48;
+    const int x = px + 48;
     const int y = PET_GROUND - 29;
     const uint32_t bite = elapsed % 560;
     if (bite < 300) {
@@ -7562,7 +7710,8 @@ void drawPetPMD() {
     }
   }
 
-  if (pet.showHeart()) drawMap(SPR_HEART, 32, (int)beh.x + 50, PET_GROUND - 190, 2, false);
+  if (calm && need != companion::NEED_NONE) drawNeedCue(now, need, px, py);
+  if (pet.showHeart()) drawMap(SPR_HEART, 32, px + 50, PET_GROUND - 190, 2, false);
 }
 
 // sprite animado desde la SD: zoom entero por pixel, frames a su ritmo

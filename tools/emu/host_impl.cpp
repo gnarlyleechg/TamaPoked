@@ -153,7 +153,10 @@ bool pwrShortPressed() { return false; }
 
 // --- audio (silent) ---
 void audioBegin() {}
-void sfxPlay(uint8_t) {}
+// Records what the firmware asked to play so a test can assert on it. The real
+// sfxPlay() also drops everything while muted; that gate is in audio.cpp.
+uint8_t g_emuSfxLog[64]; uint32_t g_emuSfxCount = 0;
+void sfxPlay(uint8_t id) { g_emuSfxLog[g_emuSfxCount++ % 64] = id; }
 void audioHold(bool) {}
 // no radio here; the protocol itself is exercised by tests/link_test.cpp
 struct Link;

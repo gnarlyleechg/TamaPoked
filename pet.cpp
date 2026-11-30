@@ -63,7 +63,6 @@ void Pet::begin() {
 
 void Pet::newEgg() {
   ceremony = CER_NONE;
-  neglectTicks = 0;
   weight = 0;
   speciesId = -1;
   prevSpeciesId = -1;
@@ -111,6 +110,7 @@ void Pet::syncClock(uint32_t nowEpoch) {
   lastSeenEpoch = nowEpoch;
   if (nowEpoch == 0) return;
   uint32_t mins = (seen && nowEpoch > seen) ? (nowEpoch - seen) / 60 : 0;
+  awayMinutes = mins;   // RAM only: the welcome-home greeting reads it
   if (mins < 2 || ceremony != CER_NONE || starterPick) {
     save();  // primera vez, sin tiempo que aplicar o aun eligiendo inicial
     return;
@@ -228,13 +228,11 @@ void Pet::tick() {
   checkMedals();  // la evolucion la dispara el usuario (canEvolveNow + tap), no el tick
   checkLearnGates();
 
-  // abandono total: con TODO a cero durante una hora queda lista para escaparse;
-  // NO se va sola, la dispara el usuario con el boton (final triste, lo presencia)
-  if (inTotalNeglect()) {
-    if (neglectTicks < RUNAWAY_TICKS) neglectTicks++;
-  } else {
-    neglectTicks = 0;  // un solo cuidado la salva
-  }
+  // Neglect never ends the relationship. A creature left at zero stays with its
+  // player: care mistakes still slow evolution, bond cools a little, and the
+  // stats climb back as soon as it is fed, played with, washed or rested. The
+  // old "one hour at zero and it can run away" ending was removed because it
+  // could permanently lose a child's companion, and the child could not undo it.
 
   // ciclo completo (forma final + 7 dias): la despedida NO salta sola; queda
   // lista (canFarewellNow) y la dispara el usuario con el boton, para que la vea
@@ -252,7 +250,6 @@ void Pet::tick() {
 void Pet::reviveFrom(const PartyMon &m) {
   if (m.empty()) return;
   ceremony = CER_NONE;
-  neglectTicks = 0;
   speciesId = m.dex;
   prevSpeciesId = -1;
   eggTaps = 0;
@@ -942,21 +939,6 @@ bool Pet::canFarewellNow() const {
          DEX_TBL[speciesId].evolvesTo == 0 && ageMinutes >= FAREWELL_AGE_MIN;
 }
 
-// abandono total durante 1h: lista para escaparse. La dispara el usuario con el
-// boton (final triste); cuidarla un solo tick la salva (neglectTicks se resetea)
-bool Pet::canRunawayNow() const {
-  if (frozen) return false;
-  // inTotalNeglect() as well as the counter, and NOT just the counter. The
-  // sleeping branch of tick() returns before the neglect block, so neglectTicks
-  // is frozen rather than cleared for the whole night: a creature that went to
-  // bed at zero woke with energy back at 100 and was still one tap from
-  // leaving, until the next tick 60 s later cleared it. That tap is a caress --
-  // the button is drawn over the creature -- so the window really was reachable
-  // and it cost somebody a DRAGONAIR.
-  return !isEgg() && !sleeping && ceremony == CER_NONE &&
-         neglectTicks >= RUNAWAY_TICKS && inTotalNeglect();
-}
-
 bool Pet::canRetireNow() const {
   if (frozen) return false;     // a companion is never given up
   return !isEgg() && !sleeping && ceremony == CER_NONE && !starterPick;
@@ -990,15 +972,6 @@ void Pet::startFarewell() {
   ceremony = CER_FAREWELL;
   ceremonyUntil = millis() + CEREMONY_MS;
   heartUntil = ceremonyUntil;  // corazones durante toda la despedida
-  sfxPlay(SFX_BYE);
-  save();
-}
-
-void Pet::startRunaway() {
-  if (isEgg() || ceremony != CER_NONE) return;
-  lastEnd = CER_RUNAWAY;
-  ceremony = CER_RUNAWAY;
-  ceremonyUntil = millis() + CEREMONY_MS;
   sfxPlay(SFX_BYE);
   save();
 }
@@ -1135,6 +1108,7 @@ uint8_t Pet::playResult(uint8_t score) {
   int burn = (int)weight - score * 2;  // el ejercicio quema peso
   weight = burn > 0 ? burn : 0;
   if (score >= 5) heartUntil = millis() + HEART_MS;
+  noteActivity(score >= 5);
   if (score > gameHi) gameHi = score;  // nuevo record
   // Training bonds, and it scales with the session: a token effort is worth the
   // base, a full one is worth more. The daily cap in addBond() still stops it
@@ -1183,6 +1157,7 @@ uint8_t Pet::trainSpeed(uint16_t hits) {
   weight = burn > 0 ? burn : 0;
   joy = clamp100(joy + 4);
   if (hits > spdHi) spdHi = hits;
+  noteActivity(hits >= 10);
   // Training bonds, and it scales with the session: a token effort is worth the
   // base, a full one is worth more. The daily cap in addBond() still stops it
   // being farmed -- this changes how fast a good session gets there, not the
@@ -1207,6 +1182,7 @@ uint8_t Pet::trainStrength(uint16_t hits) {
   weight = burn > 0 ? burn : 0;
   joy = clamp100(joy + 6);
   if (hits >= 20) heartUntil = millis() + HEART_MS;
+  noteActivity(hits >= 20);
   if (hits > strHi) strHi = hits;   // record de golpes
   // Training bonds, and it scales with the session: a token effort is worth the
   // base, a full one is worth more. The daily cap in addBond() still stops it

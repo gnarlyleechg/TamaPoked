@@ -21,7 +21,6 @@
 // day's worth of evolution. Derived from MINUTES_PER_LEVEL rather than written
 // as 24, so it stays "a day" if the level rate is ever retuned.
 #define EVO_PENALTY_LEVELS ((uint8_t)((24UL * 60) / MINUTES_PER_LEVEL))
-#define RUNAWAY_TICKS 60                   // se escapa tras 1 h con TODO a cero
 // Night, by the RTC: midnight to 06:00. Auto-sleep needs BOTH: the screen off
 // AND this window.
 // The screen alone would pause the game every time you put the device in a
@@ -327,12 +326,19 @@ public:
   // retire that is already running actually was, and outlives the moment it began.
   bool retireIsEarly() const { return retirePending; }
   uint8_t evoPenalty() const { return evoPen; }
-  void startRunaway();   // tambien usable desde la consola serie (RUN)
 
   bool isEgg() const { return speciesId < 0; }
   uint8_t eggCracks() const { return eggTaps; }
   bool eating() const { return millis() < eatUntil; }
   bool showHeart() const { return millis() < heartUntil; }
+  // Living Companion hooks. RAM only -- never saved, so the save schema is
+  // untouched. awayMinutes is how long the device was off at the last boot;
+  // noteActivity() records whether the last battle/training/game went well so
+  // the companion can react when the player returns to the main screen.
+  uint32_t awayMinutes = 0;
+  uint8_t activitySeq = 0;
+  bool activityGood = false;
+  void noteActivity(bool good) { activityGood = good; activitySeq++; }
   bool evolving() const { return millis() < evolveUntil; }
   float evolveT() const {     // progreso de la animacion de evolucion 0..1
     uint32_t n = millis();
@@ -342,12 +348,6 @@ public:
   bool canEvolveNow() const;  // condiciones de evolucion cumplidas (lista)
   void evolve();              // dispara la transformacion (la llama un toque del usuario)
   bool canFarewellNow() const;  // forma final + 7 dias: lista para despedirse (boton)
-  // Total neglect RIGHT NOW. THE single answer: tick() counts against it and
-  // canRunawayNow() re-checks it, because neglectTicks is frozen (neither
-  // counted nor cleared) while asleep and so can outlive the state that
-  // earned it -- see sleep_test.
-  bool inTotalNeglect() const { return !fullness && !joy && !energy && !hygiene; }
-  bool canRunawayNow() const;   // abandono total 1h: lista para escaparse (boton triste)
   // el usuario decide en un dialogo; "mantener/quedaros" pospone y re-ofrece luego
   bool wantEvolveButton() const { return canEvolveNow() && level() > evoDeclinedLv; }
   bool wantFarewellButton() const { return canFarewellNow() && ageMinutes >= farDeclinedAge; }
@@ -357,7 +357,6 @@ public:
   bool awaitingStarter() const { return starterPick; }
   void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; save(); }
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)
-  void dbgRunawayReady() { fullness = joy = energy = hygiene = 0; neglectTicks = RUNAWAY_TICKS; }  // test
   // test: force what the egg holds and hatch it now (serial command EGG).
   // The legendary/shiny IV guarantees only fire inside hatch(), so without
   // this there is no way to exercise them from outside the class.
@@ -468,7 +467,6 @@ private:
   bool starterPick = false;     // primera partida: esperando que el jugador elija inicial
   uint8_t evoPen = 0;           // levels added to this creature's evolution gate
   bool retirePending = false;   // an early retire is under way; newEgg() spends it
-  uint8_t neglectTicks = 0;
   uint16_t goodTicks = 0;  // racha bien cuidado: forja la DEF
   uint32_t ceremonyUntil = 0;
   uint8_t bondToday = 0;       // tope diario de subida de vinculo

@@ -252,20 +252,17 @@ int main(){
     ck(!pet.isEgg(), "tapping the egg still hatches it");
   }
 
-  // The runaway fires on the tap, with NO dialog, and that is deliberate: a
-  // creature you have to authorise to leave is not at stake, and neglect
-  // having teeth is the premise. What must never happen is REACHING this state
-  // by going to sleep -- night_test covers that end of it.
+  // A wholly neglected creature is NOT lost to a tap on it: the tap is a
+  // caress. There is no runaway ending any more; neglect is recoverable.
   {
     battleOpen = false;
     if (pet.awaitingStarter()) pet.chooseStarter(4);
     if (pet.isEgg()) pet.dbgHatchAs(147, false);
     while (pet.hasLearnOffer()) pet.declineLearn();
     if (pet.sleeping) pet.toggleLight();
-    pet.dbgRunawayReady();
-    ck(pet.canRunawayNow(), "total neglect really does make it ready to leave");
+    pet.fullness = pet.joy = pet.energy = pet.hygiene = 0;
     onTap(233, 200);
-    ck(pet.ceremony != CER_NONE, "and the tap lets it go, without asking");
+    ck(pet.ceremony == CER_NONE && !pet.isEgg(), "tapping a wholly neglected creature never lets it go");
   }
 
   // ---- the party/box detail sheet, where RELEASE is irreversible

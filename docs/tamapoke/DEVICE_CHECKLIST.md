@@ -54,6 +54,17 @@ Software Paint coverage and a target compile are complete on the local candidate
 
 No device or physical checklist item has been completed by this software review. Any future enclosure fit step remains approval-gated and USB-only with the battery disconnected.
 
+## Living Companion V1 (Bulbasaur) — physical checks, all still open
+
+- [ ] On the real AMOLED, watch several minutes of idle: motion reads as relaxed and alive, not twitchy; nothing touches the round bezel.
+- [ ] Welcome-home greeting after a real 30+ minute absence, and after a power-off of the same length; confirm a screen wake or menu visit does not greet.
+- [ ] A pat gives one clear affectionate reaction with the purr at a comfortable level; rapid tapping does not stutter or repeat the sound.
+- [ ] Hungry, sleepy and dirty cues are noticed by a child without being alarming; confirm none of them looks distressed.
+- [ ] Mute and sleep: with sound off nothing plays; a sleeping creature is never woken or greeted.
+- [ ] Return from a battle, training and a mini-game reacts once, briefly, and calmly after a loss.
+- [ ] Measure battery/CPU draw during idle behaviour (expected unchanged; not measured).
+- [ ] Confirm existing saves load unchanged and a neglected creature is never lost.
+
 ## Battery and child-use gate
 
 - [ ] Identify exact pack model, chemistry, protection, connector, polarity, and authoritative charge limits.

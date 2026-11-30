@@ -90,11 +90,11 @@ int main(){
     p.setScreenOff(true);
     liveMinutes(p, 0, 6 * 60 - 5);       // 00:00 -> 05:55
     printf("      at 05:55: food=%u joy=%u ene=%u hyg=%u ready=%d\n",
-           p.fullness, p.joy, p.energy, p.hygiene, (int)p.canRunawayNow());
+           p.fullness, p.joy, p.energy, p.hygiene);
     ck(p.fullness >= 30 && p.joy >= 35 && p.hygiene >= 45,
        "a night asleep never drops below the floors");
     ck(p.energy > 50, "and it wakes rested");
-    ck(!p.canRunawayNow(), "NOWHERE NEAR running away");
+    ck(p.ceremony == CER_NONE, "nothing ends the night");
     ck(p.speciesId == 147, "the creature is still there");
 
     // AND IT DOES NOT GET UP BY ITSELF. Waking at 06:00 would reopen the hole:
@@ -102,7 +102,7 @@ int main(){
     // who sleeps past eight would find it ready to run away all over again.
     liveMinutes(p, 6, 3 * 60);           // through to 09:00, screen still off
     ck(p.sleeping, "still asleep at 09:00 -- you might be too");
-    ck(!p.canRunawayNow(), "and STILL nowhere near running away");
+    ck(p.ceremony == CER_NONE, "and nothing ends it by morning");
     printf("      at 09:00 unattended: food=%u joy=%u ene=%u hyg=%u\n",
            p.fullness, p.joy, p.energy, p.hygiene);
 
@@ -135,12 +135,13 @@ int main(){
     ck(!p.sleeping, "and it stays awake rather than nodding straight off again");
   }
 
-  // --- total neglect while AWAKE still ends badly: the teeth are still there
+  // --- total neglect while AWAKE no longer ends the relationship. The old
+  //     one-hour-at-zero runaway could permanently take a child's companion.
   {
     Pet p; fresh(p, 9);
     liveMinutes(p, 9, 170);
     ck(!p.sleeping, "ignored all day, still awake");
-    ck(p.canRunawayNow(), "and genuine neglect still makes it ready to leave");
+    ck(p.speciesId == 147 && p.ceremony == CER_NONE, "and genuine neglect does not take the creature away");
   }
 
   // --- a board whose clock was never set never auto-sleeps, and says so by
@@ -152,44 +153,23 @@ int main(){
     ck(!p.sleeping, "no clock, no bedtime");
   }
 
-  // --- THE MORNING AFTER. A creature that went to bed already at zero keeps a
-  //     neglectTicks of 60 all night, because the sleeping branch of tick()
-  //     returns before the neglect block and so neither counts nor clears it.
-  //     canRunawayNow() used to read that counter alone, so waking the screen
-  //     made a creature with 100 energy instantly ready to leave -- and the
-  //     runaway button is drawn over the creature, where the tap that says good
-  //     morning lands. It cost a real player a DRAGONAIR.
+  // --- THE MORNING AFTER. A creature that went to bed already at zero wakes
+  //     rested, and nothing about the night or the tap that says good morning
+  //     can take it away (there is no runaway ending any more).
   {
     Pet p; fresh(p, 22);
     p.fullness = p.joy = p.energy = p.hygiene = 0;   // a neglected evening
     liveMinutes(p, 22, 60);
-    ck(p.canRunawayNow(), "armed by an hour of total neglect before bed");
-
     p.setScreenOff(true);                            // 23:00, not the window yet
     ck(!p.sleeping, "screen off before midnight does not sleep it yet");
-
     for (int i = 0; i < 540; i++) {                  // through to 08:00
       p.lastSeenEpoch = atHour(23) + (uint32_t)i * 60;
       p.dbgTick();
     }
     ck(p.sleeping, "it slept from midnight through the night");
     ck(p.energy == 100, "and energy recovered while it slept");
-    ck(!p.canRunawayNow(), "asleep it cannot leave -- the night itself was safe");
-
     p.setScreenOff(false);                           // you pick the device up
-    ck(!p.canRunawayNow(),
-       "and waking it does NOT hand you a runaway: 100 energy is not neglect");
-  }
-
-  // --- but the counter is not the only thing that matters: a creature actually
-  //     at zero on waking is still ready, or the ending would have no teeth
-  {
-    Pet p; fresh(p, 22);
-    p.fullness = p.joy = p.energy = p.hygiene = 0;
-    liveMinutes(p, 22, 60);
-    p.dbgSetSeen(atHour(9));                         // morning, awake, still empty
-    p.fullness = p.joy = p.energy = p.hygiene = 0;
-    ck(p.canRunawayNow(), "genuinely empty on waking is still ready to leave");
+    ck(p.speciesId == 147 && p.ceremony == CER_NONE, "and it is still there in the morning");
   }
 
   // --- an egg is not something you put to sleep

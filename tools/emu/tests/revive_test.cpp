@@ -41,7 +41,7 @@ int main(){
   ck(!p.canFarewellNow(), "is never offered a farewell");
   p.fullness=p.joy=p.energy=p.hygiene=0;
   for (int i=0;i<200;i++){ g_ms += 60000; p.update(g_ms); }
-  ck(!p.canRunawayNow(), "cannot run away even when wholly neglected");
+  ck(p.speciesId==6 && p.ceremony==CER_NONE, "stays put even when wholly neglected");
   ck(!p.canEvolveNow(), "cannot evolve past the form it was banked in");
 
   // it survives a reload, still frozen
