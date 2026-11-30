@@ -70,3 +70,7 @@ The private R6 records report digital geometry, assembly/retention, lead-path, m
 ## Re-verification at 42f6bef — 2026-11-29
 
 Focused `save_test` (2 suites), `backup_test` (1) and `nvs_write_test` (1) passed; full Linux-native suite **50 passed, 0 failed**; pinned ESP32-S3 compile exited 0 with program 1,869,223/3,145,728 bytes (59%), globals 82,108/327,680 bytes (25%), 56 dependency warnings and 0 project-source warnings. App SHA-256 `17fe038e…c81b`. This replaces the "pending" status of the post-v3.24 save-import work. Compile and host tests only; no hardware evidence.
+
+## Living Companion V1 — 2026-11-29 (commit 879c28e)
+
+Full Linux-native suite **52 passed, 0 failed** (`companion_test` 103 checks, `companion_flow_test` 76 checks, plus the 50 earlier suites with their runaway assertions rewritten). Ten mutation controls each fail a named check. Pinned ESP32-S3 compile exit 0: 1,872,575/3,145,728 bytes (59%), globals 82,180/327,680 bytes (25%), 56 dependency warnings, 0 project-source warnings; app SHA-256 `438fe0b0…b45c`. Emulator and compile evidence only — no hardware. Clips and the playable build are local-only because they contain restricted artwork.

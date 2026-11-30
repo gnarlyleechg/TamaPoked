@@ -93,3 +93,10 @@ Next: continue the emulator quality pass on the current local build, especially 
 - HEAD `42f6bef` is now runtime-verified: focused save/backup/NVS suites pass, full native suite **50 passed, 0 failed**, pinned ESP32-S3 compile exit 0 (59% program, 25% globals, 0 project-source warnings). Exact numbers and hashes are in STATUS.md. The earlier WSL2 blocker is cleared.
 - Working method that succeeded: export HEAD with `git -c core.autocrlf=false archive` (a CRLF export breaks `run.sh` under WSL), run from Linux-native storage, build with the cached `~/.cache/tamapup-rc-compile-20261127/arduino-cli.yaml`.
 - Still open: 17 sprite packs without credited source; hardware, battery and enclosure acceptance unchanged. Living Companion V1 is at the creative review checkpoint; nothing implemented.
+
+## Living Companion V1 — 2026-11-29
+
+- Source `879c28e` (local only), after verified baseline `42f6bef` and docs `99876e5`. Full suite 52/52; pinned build exit 0, 1,872,575 B program (59%), 82,180 B globals (25%), 0 project warnings. Details and hashes: STATUS.md; design: `docs/tamapoke/LIVING_COMPANION_V1.md`.
+- Files: new `companion.h` (pure decisions), glue in `TamaPoke.ino` (`behNext`, `drawPetPMD`, `drawNeedCue`, `companionLoop/Pet/Offer/Interrupt`), RAM-only hooks in `pet.h/.cpp`, runaway removed (`pet.cpp/.h`, console `RUN`/`ABANDON`, button), tests `companion_test`, `companion_flow_test` (needs the local sprite pack; reports SKIP without it), sfx log in `tools/emu/host_impl.cpp`, tooling `tools/emu/clips/` (record.sh, playable.sh).
+- Stopped at the creative review checkpoint: do not extend to the other archetypes before Bulbasaur’s real behaviour is judged. Review questions: is POSE (open mouth) right for a gentle greeting; are the berry bubble and “z”s legible; should evolutions inherit the profile; want a yawn/glance/low-hop art pass.
+- Next after approval: physical checks in `DEVICE_CHECKLIST.md` (Living Companion section) once hardware work is authorized; otherwise the remaining archetypes as new `profileFor()` rows.
