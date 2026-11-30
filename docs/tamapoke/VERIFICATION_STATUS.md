@@ -66,3 +66,7 @@ The private R6 records report digital geometry, assembly/retention, lead-path, m
 - Per-file art rights and full sprite/action coverage are incomplete; 17 normal species packs remain absent and some authored sprites omit optional action clips. #668 source credit/license records are preserved locally; no artwork was distributed.
 - Owner standing authorization for local source/test edits and local commits without a PR is recorded in `AGENTS.md`. No remote publication or Actions are authorized.
 - No purchase, paid service, GitHub Actions run, push, new PR, or merge occurred.
+
+## Re-verification at 42f6bef — 2026-11-29
+
+Focused `save_test` (2 suites), `backup_test` (1) and `nvs_write_test` (1) passed; full Linux-native suite **50 passed, 0 failed**; pinned ESP32-S3 compile exited 0 with program 1,869,223/3,145,728 bytes (59%), globals 82,108/327,680 bytes (25%), 56 dependency warnings and 0 project-source warnings. App SHA-256 `17fe038e…c81b`. This replaces the "pending" status of the post-v3.24 save-import work. Compile and host tests only; no hardware evidence.

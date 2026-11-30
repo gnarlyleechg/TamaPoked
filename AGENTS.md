@@ -22,7 +22,7 @@ This public repository's active children-oriented firmware development is on **`
 
 ## Current transition snapshot — 2026-11-22
 - Pokémon firmware on `kids-version`, earlier reported v3.23 (`c9ab0d8`) before this docs-only handover.
-- The Pokéball R6 enclosure is in the **private** Workshop draft PR #2, based on `discovery/tamapoke`.
+- The Pokéball R6 enclosure is in the **private** `gnarlyleechg/AI-Engineering-Workshop` repository (that repository's draft PR #2, based on `discovery/tamapoke`). Do not confuse it with this public TamaPoked repository's PR #2 (touch-brightness timing and chess preview, branch `codex/touch-brightness-timing`).
 - Hardware tests beyond earlier short owner-reported USB-C operation and explicit checks in `KIDS_CHECKLIST.md` remain open.
 - No new firmware compile, hardware test, merge into `main`, or release is authorized merely by this file.
 

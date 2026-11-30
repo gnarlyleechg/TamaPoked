@@ -87,3 +87,9 @@ Next: continue the emulator quality pass on the current local build, especially 
 - Known duplicate backup records now fail validation before NVS mutation; regression covers a checksum-valid duplicate key and unchanged emulator storage. The available Xtensa-targeted Clang syntax check (`-Wall -Wextra -fsyntax-only`) and `git diff --check` passed. No runtime suite ran.
 - WSL2 returns `WSL_E_ACCESSDENIED`; emulator, regression execution, and pinned firmware build remain pending. Remote branch SHA values are refreshed in STATUS.md; no remote changes.
 - Next: execute focused and full native regressions and compile the pinned target when WSL2 is available. Physical testing remains out of scope.
+
+## Verified baseline — 2026-11-29
+
+- HEAD `42f6bef` is now runtime-verified: focused save/backup/NVS suites pass, full native suite **50 passed, 0 failed**, pinned ESP32-S3 compile exit 0 (59% program, 25% globals, 0 project-source warnings). Exact numbers and hashes are in STATUS.md. The earlier WSL2 blocker is cleared.
+- Working method that succeeded: export HEAD with `git -c core.autocrlf=false archive` (a CRLF export breaks `run.sh` under WSL), run from Linux-native storage, build with the cached `~/.cache/tamapup-rc-compile-20261127/arduino-cli.yaml`.
+- Still open: 17 sprite packs without credited source; hardware, battery and enclosure acceptance unchanged. Living Companion V1 is at the creative review checkpoint; nothing implemented.

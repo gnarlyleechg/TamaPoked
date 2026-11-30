@@ -100,3 +100,14 @@ Continue hands-on emulator review and targeted save/Paint reliability work. In p
 - WSL2 still returns `WSL_E_ACCESSDENIED`; the regression suite, complete native suite, current emulator rebuild, and pinned ESP32-S3 compile remain unverified on this source state. Do not treat the historical 50-suite run or earlier firmware build as current proof.
 - Read-only remote SHA refresh remains `kids-version` `34f5d1d55667f6b2ccdaa592c8450584fb6a8a43` and `main` `6cd04669572fb2980d8520a74ed7f5a4c86dbadb`. No remote writes, hardware access, battery connection, paid service, or physical test.
 - Next task: run focused save regressions and the full Linux-native suite as soon as the verified WSL2 environment is accessible, then build the pinned ESP32-S3 target.
+
+## Verified baseline at HEAD 42f6bef — 2026-11-29
+
+- **Supersedes the "unverified" and "WSL2 still returns WSL_E_ACCESSDENIED" statements in the three save-import sections above.** WSL2 (Ubuntu-24.04, GCC 13.3.0) is accessible again; no environment was reinstalled or replaced.
+- Exact source verified: commit `42f6bef5a58f75de0ddeafee1d18fcc4d6ed9d72` on `codex/tamapoke-v324-development-candidate-2026-11-27`, exported with `git archive` (LF line endings) into Linux-native storage. Includes the save-import, rollback, export-integrity and duplicate-field changes after v3.24 (`1b56822`).
+- Focused: `save_test` 2 suites passed, 0 failed; `backup_test` 1 passed; `nvs_write_test` 1 passed.
+- Full `bash tools/emu/tests/run.sh`: **50 suites passed, 0 failed**, exit 0.
+- Pinned ESP32-S3 compile (Arduino CLI 1.6.0, ESP32 core 3.3.10, existing cached config) exited 0. Program 1,869,223 / 3,145,728 bytes (59%); globals 82,108 / 327,680 bytes (25%). 56 warnings, all in pinned dependencies; **0 project-source warnings**. App SHA-256 `17fe038e9451b02108857e37d67d2c3a35c777cca0d0086a483a8d0cb436c81b`; merged image SHA-256 `fa735d38960fd450877cc14c1e4bbaab135b8325e3883ad827e3f428b1309aa0`.
+- No defect was found, so no source was changed. Logs and images: ignored `local-only/review-v324-paint-current/verification-20261128-head-42f6bef/`.
+- Limits: host tests and a compile; no hardware, flashing or battery. The save rollback remains best-effort, not power-loss atomic. An emulator pass does not prove device behavior.
+- Housekeeping: `AGENTS.md` now distinguishes the private Workshop repository's PR #2 (enclosure) from this repository's PR #2 (touch brightness / chess preview).
