@@ -311,7 +311,7 @@ int main() {
   static const struct { int dex; const char *name; } ROSTER[] = {
     {1, "Bulbasaur"}, {2, "Ivysaur"}, {3, "Venusaur"}, {4, "Charmander"}, {5, "Charmeleon"}, {6, "Charizard"},
     {7, "Squirtle"}, {8, "Wartortle"}, {9, "Blastoise"}, {172, "Pichu"}, {25, "Pikachu"}, {26, "Raichu"},
-    {133, "Eevee"}, {134, "Vaporeon"}, {135, "Jolteon"}, {136, "Flareon"} };
+    {133, "Eevee"}, {134, "Vaporeon"}, {135, "Jolteon"}, {136, "Flareon"}, {10, "Caterpie"}, {11, "Metapod"}, {12, "Butterfree"} };
   for (const auto &R : ROSTER) {
     const int dex = R.dex;
     const char *const name = R.name;
