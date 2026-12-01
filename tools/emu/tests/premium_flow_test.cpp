@@ -321,14 +321,15 @@ int main() {
     pet.shiny = false; reload();
     remove((tmp + "/p001.bin").c_str()); remove((tmp + "/q001.bin").c_str()); rmdir(tmp.c_str());
     emuSetSpriteDir(SPRITE_DIR); reload();
-    pet.dbgHatchAs(25, false); reload();
-    CK(!prem.loaded && pmd.loaded && pmd.dex == 25, "a species without premium art is untouched: Pikachu draws from its PMD sprite");
+    pet.dbgHatchAs(52, false); reload();     // Meowth: no premium pack (Pikachu has one since the roster expansion)
+    CK(!prem.loaded && pmd.loaded && pmd.dex == 52, "a species without premium art is untouched: Meowth draws from its PMD sprite");
   }
 
   // ------------------------------------------------------------ every premium species present
   {
     int species = 0;
-    for (int dex = 1; dex <= 9; dex++) {
+    static const int ROSTER[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 172, 25, 26, 133, 134, 135, 136 };
+    for (int dex : ROSTER) {
       if (!hasPack(dir, dex)) continue;
       species++;
       // a fresh creature at this level may have a medal or a move to learn: those screens
@@ -385,7 +386,7 @@ int main() {
     printf("      %d premium species present\n", species);
     bool right = true;
     for (int round = 0; round < 3; round++)
-      for (int dex = 1; dex <= 9; dex++) {
+      for (int dex : ROSTER) {
         if (!hasPack(dir, dex)) continue;
         pet.dbgHatchAs(dex, false); reload(); step(60);
         if (!prem.loaded || prem.dex != dex) right = false;
@@ -395,8 +396,12 @@ int main() {
 
   // ------------------------------------------------------------ evolution, through the real evolve action
   {
-    const int line[][2] = { { 1, 2 }, { 2, 3 }, { 4, 5 }, { 5, 6 }, { 7, 8 }, { 8, 9 } };
-    for (auto &pr : line) {
+    const int line[][2] = { { 1, 2 }, { 2, 3 }, { 4, 5 }, { 5, 6 }, { 7, 8 }, { 8, 9 }, { 172, 25 }, { 25, 26 }, { 133, 134 } };
+    for (auto &pr : line)
+    // Eevee branches at random among its eight forms (preferring one not yet in the
+    // Pokedex), so it is evolved repeatedly: every form it becomes is checked, premium
+    // or not, and the premium ones are covered as they come up.
+    for (int run = 0; run < (pr[0] == 133 ? 8 : 1); run++) {
       if (!hasPack(dir, pr[0]) || !hasPack(dir, pr[1])) continue;
       char m[200];
       pet.dbgHatchAs(pr[0], false); pet.ceremony = 0; calm(); reload(); runFor(300); calm();
@@ -409,7 +414,16 @@ int main() {
       pet.newMedal = 0;
       startEvolution();
       step(30);
-      const bool oldKept = premEvoSil.valid(), newLoaded = prem.loaded && prem.dex == pr[1];
+      const int to = pet.speciesId;
+      if (!hasPack(dir, to)) {                       // a branch with no premium art: the PMD sprite as before
+        while (pet.evolving()) { pet.newMedal = 0; while (pet.hasLearnOffer()) pet.declineLearn(); step(40); }
+        runFor(600);
+        snprintf(m, sizeof m, "#%d -> #%d (no premium art): the new form draws from its PMD sprite", pr[0], to);
+        CK(!prem.loaded && pmd.loaded && pmd.dex == to && pet.level() == lvl0 && pet.bond == bond0, m);
+        runFor(2000); calm();
+        continue;
+      }
+      const bool oldKept = premEvoSil.valid(), newLoaded = prem.loaded && prem.dex == to;
       std::vector<long> inks;
       while (pet.evolving()) {
         pet.newMedal = 0;                           // medal and move-learning screens are game UI, not under test
@@ -422,16 +436,16 @@ int main() {
       // two outline sizes alternate: the old form and the new one
       long hi = 0, lo = 1L << 30;
       for (size_t i = 0; i + 14 < inks.size(); i++) if (inks[i] > 3000) { if (inks[i] > hi) hi = inks[i]; if (inks[i] < lo) lo = inks[i]; }
-      snprintf(m, sizeof m, "#%d -> #%d: the flash alternates two different premium outlines (%ld and %ld px)", pr[0], pr[1], lo, hi);
+      snprintf(m, sizeof m, "#%d -> #%d: the flash alternates two different premium outlines (%ld and %ld px)", pr[0], to, lo, hi);
       CK(oldKept && newLoaded && hi > 3000 && hi - lo > hi / 50, m);
       bool party = false;
       for (int i = 0; i < 40 && !party; i++) {
         pet.newMedal = 0; while (pet.hasLearnOffer()) pet.declineLearn();
         step(40); if (emuLastPremAct == premium::A_VICTORY_HOME) party = true;
       }
-      snprintf(m, sizeof m, "#%d -> #%d: afterwards the new form is drawn in premium art and celebrates", pr[0], pr[1]);
-      CK(prem.loaded && prem.dex == pr[1] && pet.speciesId == pr[1] && party && !premEvoSil.valid(), m);
-      snprintf(m, sizeof m, "#%d -> #%d: level, bond and care carry over unchanged", pr[0], pr[1]);
+      snprintf(m, sizeof m, "#%d -> #%d: afterwards the new form is drawn in premium art and celebrates", pr[0], to);
+      CK(prem.loaded && prem.dex == to && pet.speciesId == to && party && !premEvoSil.valid(), m);
+      snprintf(m, sizeof m, "#%d -> #%d: level, bond and care carry over unchanged", pr[0], to);
       CK(pet.level() == lvl0 && pet.bond == bond0 && pet.careMistakes == 0, m);
       runFor(3000); calm();
     }

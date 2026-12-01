@@ -220,6 +220,12 @@ static int seedSave(const char *state, const char *path) {
   if (!strcmp(state, "hungry")) pet.fullness = 20;
   else if (!strcmp(state, "sleepy")) pet.energy = 20;
   else if (!strcmp(state, "dirty")) pet.hygiene = 20;
+  else if (!strcmp(state, "evolve") && DEX_TBL[pet.speciesId].evolveLevel) {
+    // old enough to evolve and well cared for: the evolution starts soon after launch
+    pet.ageMinutes = (uint32_t)DEX_TBL[pet.speciesId].evolveLevel * MINUTES_PER_LEVEL;
+    pet.careMistakes = 0;
+    while (pet.hasLearnOffer()) pet.declineLearn();
+  }
   else if (strcmp(state, "calm") && strcmp(state, "away") && strcmp(state, "awayhost")) return 2;
   const bool awayHost = !strcmp(state, "awayhost");     // for the host-test clock (epoch = seconds since start)
   const bool away = !strcmp(state, "away") || awayHost;

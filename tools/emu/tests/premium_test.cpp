@@ -307,16 +307,21 @@ int main() {
 
   // ------------------------------------------------------------ the real packs, where present
   // (restricted art, local only: each Kanto starter pack that is installed gets the same checks)
-  static const char *const NAMES[10] = { "", "Bulbasaur", "Ivysaur", "Venusaur", "Charmander", "Charmeleon",
-                                         "Charizard", "Squirtle", "Wartortle", "Blastoise" };
-  for (int dex = 1; dex <= 9; dex++) {
+  // (the Kanto starters, then every roster species added since; absent packs are skipped)
+  static const struct { int dex; const char *name; } ROSTER[] = {
+    {1, "Bulbasaur"}, {2, "Ivysaur"}, {3, "Venusaur"}, {4, "Charmander"}, {5, "Charmeleon"}, {6, "Charizard"},
+    {7, "Squirtle"}, {8, "Wartortle"}, {9, "Blastoise"}, {172, "Pichu"}, {25, "Pikachu"}, {26, "Raichu"},
+    {133, "Eevee"}, {134, "Vaporeon"}, {135, "Jolteon"}, {136, "Flareon"} };
+  for (const auto &R : ROSTER) {
+    const int dex = R.dex;
+    const char *const name = R.name;
     char path[512];
     snprintf(path, sizeof path, "%s/q%03d.bin", SPRITE_DIR, dex);
     FILE *f = fopen(path, "rb");
     if (!f) {
-      printf("SKIP  no local premium %s pack (%s): real-pack checks did not run\n", NAMES[dex], path);
+      printf("SKIP  no local premium %s pack (%s): real-pack checks did not run\n", name, path);
     } else {
-      printf("      --- %s (#%d)\n", NAMES[dex], dex);
+      printf("      --- %s (#%d)\n", name, dex);
       fseek(f, 0, SEEK_END); const long n = ftell(f); fseek(f, 0, SEEK_SET);
       Bytes raw(n);
       CK(fread(raw.data(), 1, n, f) == (size_t)n, "(setup) read the real pack");

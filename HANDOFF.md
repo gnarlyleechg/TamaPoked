@@ -123,3 +123,9 @@ Next: continue the emulator quality pass on the current local build, especially 
 - Local branch `codex/tamapoke-v324-development-candidate-2026-11-27`, on A3.1 `2d88ac9`. Committed: `premium.h` (stride in header, measured floor band, `Mask`/`silhouette`/`blitShape`, director priming fix), `TamaPoke.ino` (`startEvolution`, premium evolution flash and celebration, per-pack walk pace and floor band), `pack_tpk3.py` (`walk_px`), tests, `companion_clips.cpp` (`SPECIES=<dex>`, `evolve` scenario). Evidence: STATUS.md.
 - Art source (local only): `local-only/premium-kanto/` — `python buildsp.py <species> pack` writes `out/<species>/q00N.bin`; copy it into `tools/sdcard/mons/`. In-game review: `bash krecord.sh <dex...>` (WSL) → `~/premium-work/kreview/<dex>/`.
 - Next: the water family (Squirtle, Wartortle, Blastoise) to the same bar, then the consolidated review package. Hardware checks remain unauthorized.
+
+## Resume here (after the 2026-12-01 worktree loss) — supersedes the paths above
+
+- Never develop in `~/.codex/worktrees` again. Game: `C:\Users\Justin.LaBove\Development\TamaPoked-A32` (git worktree of `Development\TamaPoked`, branch `claude/tamapoke-a32-kanto-2026-12-01`). Restricted art: `C:\Users\Justin.LaBove\Development\TamaPoke-PrivateArt` (local git, never pushed) — read its `LEDGER.md` first.
+- WSL commands (from the art repo): `bash premium-kanto/k.sh <species> master|grid|preview|pack`, `bash premium-kanto/kpack.sh <species...>` (build + install into `tools/sdcard/mons`), `bash tests.sh [filter]`, `bash tools/krecord.sh <dex...>`, `bash tools/pinned_build.sh`, `bash backup.sh <label>` (run at every checkpoint).
+- A new species = one module in `premium-kanto/` on `quad.py` (four legs) or `biped.py` (two legs) plus a family effects file; add its dex to the ROSTER lists in `premium_test.cpp` and `premium_flow_test.cpp`.

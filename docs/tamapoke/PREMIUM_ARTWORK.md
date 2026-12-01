@@ -10,7 +10,7 @@ animation library, replacing the pixel sprite for one species. Everything here i
 |---|---|
 | `premium.h` — TPK3 format, decoder, alpha blitter, transition director | `tools/sdcard/mons/q001.bin` … `q009.bin` — one pack per starter |
 | `tools/premium/pack_tpk3.py`, `svgrender.py` — generic packer and SVG renderer | `local-only/premium-bulbasaur/` — the vector rig, animation keyframes, renders and review media |
-| | `local-only/premium-kanto/` — the A3.2 creature kit, shared animation library and one module per species |
+| | `Development/TamaPoke-PrivateArt/premium-kanto/` (private local repo, outside every worktree since 2026-12-01) — the creature kit, shared animation library and one module per species |
 | loader glue in `sdmon.cpp`, `TamaPoke.ino`, emulator stubs | |
 | `premium_test`, `premium_flow_test` | |
 
@@ -149,7 +149,36 @@ fronds, slower tempo, Solar Beam; Charmander — round head and short snout, a t
 with mood and burns low and safely behind it when it sleeps, Scratch and Ember; Charmeleon — taller,
 crimson, the swept-back horn, a knowing smirk, Slash and Flamethrower; Charizard — folded wings and a
 grounded stance at home, wings half-raised in battle, an airborne Wing Attack, Flamethrower, a
-wings-wide victory and sleep with a wing folded over its back. (Water family: see STATUS.md.)
+wings-wide victory and sleep with a wing folded over its back. Squirtle — playful, big round head,
+red-brown eyes, carapace with a cream rim, yellow plastron and a curly tail, Tackle and Water Gun; Wartortle —
+periwinkle, feathery curled ears and a billowing white tail that sway with its breathing and head movement, two
+small fangs, Bite and Water Pulse; Blastoise — heavy and slow, a big shell, cannons from the shell at the
+shoulders (the near one clear of the face), Skull Bash and Hydro Pump from the cannon.
+
+### Reconstruction after the 2026-12-01 worktree loss
+
+At 09:22 on 2026-12-01 the `.codex` worktree that held the ignored `local-only/` art sources and the
+restricted packs was emptied by something outside the session. Committed work (`ac1194f`) survived; no copy of
+the A3.2 kit or species sources survived anywhere searched (session transcripts, Claude file history, temp and
+task outputs, WSL, git objects, Downloads, Recycle Bin). The approved A3.1 Bulbasaur (source and pack,
+SHA-256 `8bbc7fc7…`) was recovered exactly from its review ZIP. The kit and all eight other starters were
+**redrawn**, not recovered, using the surviving in-game recordings and transparent renders as reference, so the
+new packs are not byte-identical to the lost ones. Art now lives outside any worktree in the private local
+repository `Development/TamaPoke-PrivateArt` (never pushed), with checkpoint backups under
+`Development/TamaPoke-Backups` and a mirror on the WSL filesystem.
+
+Reconstruction design notes: `quad.py` generalises the A3.1 Bulbasaur anatomy (the grass family shares it and
+it is meant for future four-legged species); `biped.py` is the two-legged assembly with a two-segment shaded
+limb, a ribbon tail, and a seated doze for sleep (the earlier belly-down lie looked unnatural on chibi
+proportions); the arm convention is "positive raises the arm forward".
+
+### Priority family 1 — Pichu, Pikachu, Raichu (`q172`, `q025`, `q026`)
+
+Pikachu — energetic and affectionate, long black-tipped ears, red cheeks that spark when it is delighted, brown
+back stripes and a bolt-shaped tail, Thunder Shock and Quick Attack. Pichu — tiny and bouncy, a big head, wide
+black-edged ears, a dark collar, a short kinked tail, a small fizzing Thunder Shock. Raichu — orange with a cream
+belly, brown-tipped ears with yellow curls, yellow cheeks and a long thin tail ending in a bolt, Thunderbolt.
+Shared effects: `elecfx.py`. Evolution requirements are unchanged.
 
 Runtime changes (all in Git, no format change): the reserved TPK3 header field now carries each
 species' walk stride; the loader measures each pack's floor band from its home clips so every
