@@ -405,20 +405,43 @@ static inline void blitShape(uint16_t *fb, int fbw, int fbh, const uint8_t *img,
 // What the companion asked for, translated into the premium library. The
 // companion's decisions (companion.h) are untouched; this only chooses which
 // of the richer clips expresses them.
-static inline uint8_t gestureFor(uint8_t pmdAct, uint8_t fx, uint8_t need, uint32_t seed) {
+// arch (companion::Archetype) colours the choice: the same quiet beat becomes a
+// sniff for a curious creature, a hop for a playful one, a yawn for a sleepy one.
+// Needs always win over personality, so a hungry or lonely cue reads the same
+// for every species.
+static inline uint8_t gestureFor(uint8_t pmdAct, uint8_t fx, uint8_t need, uint32_t seed, uint8_t arch = 0) {
   if (fx == companion::FX_SHAKE) return A_SHAKE_DRY;
   const uint32_t r = (seed * 2654435761u) >> 16;
   switch (pmdAct) {
     case PMD_BREATH:
       if (need == companion::NEED_HUNGRY) return A_HUNGRY;
       if (need == companion::NEED_LONELY) return (r % 2) ? A_LOOK : A_NOD;
+      switch (arch) {
+        case companion::ARCH_ENERGETIC: { static const uint8_t p[] = { A_SHIFT, A_LOOKAROUND, A_HOP, A_BREATH, A_LOOK }; return p[r % 5]; }
+        case companion::ARCH_PLAYFUL:   { static const uint8_t p[] = { A_HOP, A_LOOK, A_SHIFT, A_SNIFF, A_HAPPY }; return p[r % 5]; }
+        case companion::ARCH_CURIOUS:   { static const uint8_t p[] = { A_LOOKAROUND, A_SNIFF, A_LOOK, A_SNIFF, A_BREATH }; return p[r % 5]; }
+        case companion::ARCH_CONFIDENT: { static const uint8_t p[] = { A_BREATH, A_SHIFT, A_LOOKAROUND, A_BREATH }; return p[r % 4]; }
+        case companion::ARCH_SLEEPY:    { static const uint8_t p[] = { A_BREATH, A_YAWN, A_SIT, A_BREATH, A_SLEEPY }; return p[r % 5]; }
+        default: break;
+      }
       { static const uint8_t pick[] = { A_BREATH, A_LOOKAROUND, A_SNIFF, A_SHIFT, A_LOOK };
         return pick[r % 5]; }
     case PMD_NOD:
       if (need == companion::NEED_LONELY) return A_NOD;
+      switch (arch) {
+        case companion::ARCH_ENERGETIC: case companion::ARCH_PLAYFUL:
+          { static const uint8_t p[] = { A_HAPPY, A_HOP, A_NOD }; return p[r % 3]; }
+        case companion::ARCH_CONFIDENT: return (r % 3 == 0) ? A_POSE : A_NOD;
+        case companion::ARCH_SLEEPY:    return (r % 2) ? A_NOD : A_YAWN;
+        case companion::ARCH_CURIOUS:   { static const uint8_t p[] = { A_LOOK, A_NOD, A_HAPPY }; return p[r % 3]; }
+        default: break;
+      }
       { static const uint8_t pick[] = { A_NOD, A_HAPPY, A_LOOK };
         return pick[r % 3]; }
-    case PMD_POSE: return (r % 2) ? A_HAPPY : A_POSE;
+    case PMD_POSE:
+      if (arch == companion::ARCH_ENERGETIC || arch == companion::ARCH_PLAYFUL) { static const uint8_t p[] = { A_POSE, A_HOP, A_HAPPY }; return p[r % 3]; }
+      if (arch == companion::ARCH_SLEEPY) return (r % 2) ? A_STRETCH : A_HAPPY;
+      return (r % 2) ? A_HAPPY : A_POSE;
     case PMD_HOP: return A_HOP;
     case PMD_SIT: return (r % 3 == 0) ? A_STRETCH : A_SIT;
     case PMD_SLEEP: return (r % 2) ? A_YAWN : A_SLEEPY;

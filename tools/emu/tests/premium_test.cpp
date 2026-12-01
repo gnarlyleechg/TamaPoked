@@ -207,6 +207,29 @@ int main() {
     std::set<uint8_t> dozes;
     for (uint32_t s = 1; s < 50; s++) dozes.insert(gestureFor(PMD_SLEEP, 0, companion::NEED_SLEEPY, s));
     CK(dozes.count(A_SLEEPY) && dozes.count(A_YAWN) && dozes.size() == 2, "sleepy dozes alternate between nodding off and yawning");
+    // personalities colour the same quiet beat differently; needs always win
+    {
+      std::set<uint8_t> cur, ply, slp, nrg;
+      bool needsWin = true;
+      for (uint32_t s = 1; s < 300; s++) {
+        cur.insert(gestureFor(PMD_BREATH, 0, companion::NEED_NONE, s * 7919, companion::ARCH_CURIOUS));
+        ply.insert(gestureFor(PMD_BREATH, 0, companion::NEED_NONE, s * 7919, companion::ARCH_PLAYFUL));
+        slp.insert(gestureFor(PMD_POSE, 0, companion::NEED_NONE, s * 7919, companion::ARCH_SLEEPY));
+        slp.insert(gestureFor(PMD_BREATH, 0, companion::NEED_NONE, s * 7919, companion::ARCH_SLEEPY));
+        nrg.insert(gestureFor(PMD_NOD, 0, companion::NEED_NONE, s * 7919, companion::ARCH_ENERGETIC));
+        for (uint8_t a = 0; a < companion::ARCH_COUNT; a++) {
+          if (gestureFor(PMD_BREATH, 0, companion::NEED_HUNGRY, s, a) != A_HUNGRY) needsWin = false;
+          if (gestureFor(PMD_NOD, 0, companion::NEED_LONELY, s, a) != A_NOD) needsWin = false;
+          const uint8_t g = gestureFor(PMD_BREATH, 0, companion::NEED_NONE, s, a);
+          if (g == A_HURT || g == A_ATTACK || g == A_SPECIAL) needsWin = false;
+        }
+      }
+      CK(cur.count(A_SNIFF) && cur.count(A_LOOKAROUND) && !cur.count(A_HOP), "a curious creature sniffs and looks around");
+      CK(ply.count(A_HOP) && ply.count(A_HAPPY), "a playful one hops and grins");
+      CK(slp.count(A_YAWN) && !slp.count(A_HOP) && !slp.count(A_POSE), "a sleepy one yawns and stretches, never hops or poses");
+      CK(nrg.count(A_HAPPY) && nrg.count(A_HOP), "an energetic one answers a nod with happy hops");
+      CK(needsWin, "hunger and loneliness read the same for every personality, and no personality picks a battle clip at home");
+    }
     CK(reactionFor(companion::RX_GREET, 0) == A_GREET, "the welcome home has its own clip");
     CK(reactionFor(companion::RX_PET, 0) != reactionFor(companion::RX_PET, 1), "consecutive pats alternate between enjoying it and nuzzling");
     CK(reactionFor(companion::RX_CELEBRATE, 0) == A_VICTORY_HOME && reactionFor(companion::RX_ENCOURAGE, 0) == A_DEFEAT_HOME,
@@ -311,7 +334,9 @@ int main() {
   static const struct { int dex; const char *name; } ROSTER[] = {
     {1, "Bulbasaur"}, {2, "Ivysaur"}, {3, "Venusaur"}, {4, "Charmander"}, {5, "Charmeleon"}, {6, "Charizard"},
     {7, "Squirtle"}, {8, "Wartortle"}, {9, "Blastoise"}, {172, "Pichu"}, {25, "Pikachu"}, {26, "Raichu"},
-    {133, "Eevee"}, {134, "Vaporeon"}, {135, "Jolteon"}, {136, "Flareon"}, {10, "Caterpie"}, {11, "Metapod"}, {12, "Butterfree"} };
+    {133, "Eevee"}, {134, "Vaporeon"}, {135, "Jolteon"}, {136, "Flareon"}, {10, "Caterpie"}, {11, "Metapod"}, {12, "Butterfree"}, {16, "Pidgey"}, {17, "Pidgeotto"}, {18, "Pidgeot"},
+    {92, "Gastly"}, {93, "Haunter"}, {94, "Gengar"}, {147, "Dratini"}, {148, "Dragonair"}, {149, "Dragonite"}, {58, "Growlithe"}, {59, "Arcanine"},
+    {143, "Snorlax"} };
   for (const auto &R : ROSTER) {
     const int dex = R.dex;
     const char *const name = R.name;

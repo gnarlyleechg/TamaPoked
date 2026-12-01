@@ -75,10 +75,33 @@ int main() {
 
   // ---------------------------------------------------------------- personality
   ck(profileFor(1).archetype == ARCH_GENTLE, "Bulbasaur has the gentle profile");
-  ck(profileFor(4).archetype == ARCH_DEFAULT && profileFor(25).archetype == ARCH_DEFAULT && profileFor(2).archetype == ARCH_DEFAULT,
-     "every other species keeps the default profile (V1 does not generalise)");
+  ck(profileFor(4).archetype == ARCH_ENERGETIC && profileFor(25).archetype == ARCH_ENERGETIC && profileFor(2).archetype == ARCH_GENTLE &&
+     profileFor(7).archetype == ARCH_PLAYFUL && profileFor(133).archetype == ARCH_CURIOUS && profileFor(6).archetype == ARCH_CONFIDENT &&
+     profileFor(143).archetype == ARCH_SLEEPY, "premium species have personalities that suit them");
+  ck(profileFor(52).archetype == ARCH_DEFAULT && profileFor(150).archetype == ARCH_DEFAULT,
+     "species without one keep the original default feel");
   ck(PROFILE_DEFAULT.walkPct == 35 && PROFILE_DEFAULT.gesturePct == 25 && PROFILE_DEFAULT.restMinMs == 2000 &&
      PROFILE_DEFAULT.restMaxMs == 5000, "the default profile is the pre-V1 behaviour");
+  {
+    const Profile *all[] = { &PROFILE_DEFAULT, &PROFILE_GENTLE, &PROFILE_ENERGETIC, &PROFILE_PLAYFUL, &PROFILE_CURIOUS, &PROFILE_CONFIDENT, &PROFILE_SLEEPY };
+    bool sane = true, calm = true, distinct = true;
+    for (const Profile *p : all) {
+      if (p->restMinMs >= p->restMaxMs || p->walkPct + p->gesturePct > 100 || p->maxLegPx > WALK_MAX_X - WALK_MIN_X + 1) sane = false;
+      if (p != &PROFILE_DEFAULT && (p->gestureGapMs < 1500 || p->restMinMs < 1500)) calm = false;
+    }
+    for (int i = 0; i < 7; i++) for (int j = i + 1; j < 7; j++) if (all[i]->archetype == all[j]->archetype) distinct = false;
+    ck(sane, "every personality is a well-formed profile");
+    ck(calm, "every personality keeps a quiet gap after a gesture and real rests (lively, never frantic)");
+    ck(distinct, "each personality is its own archetype");
+    // they feel different: energetic walks most, sleepy least, sleepy rests longest
+    uint16_t m; uint32_t L[PMD_NACTS]; bulbaClips(m, L);
+    Stats e = run(PROFILE_ENERGETIC, NEED_NONE, m, L, 4000, 31), sl = run(PROFILE_SLEEPY, NEED_NONE, m, L, 4000, 31),
+          ge = run(PROFILE_GENTLE, NEED_NONE, m, L, 4000, 31), cu = run(PROFILE_CURIOUS, NEED_NONE, m, L, 4000, 31);
+    printf("      energetic walk %d, gentle %d, curious %d, sleepy %d\n", e.walk, ge.walk, cu.walk, sl.walk);
+    ck(e.walk > cu.walk && cu.walk > ge.walk && ge.walk > sl.walk, "energetic strolls most, then curious, gentle, and sleepy least");
+    ck(e.repeats == 0 && sl.repeats == 0 && cu.repeats == 0 && e.badAct == 0 && sl.badAct == 0 && e.badWalk == 0,
+       "every personality obeys the same rules: no back-to-back repeats, only clips it has, walks within the floor");
+  }
 
   // ---------------------------------------------------------------- director
   const int N = 6000;

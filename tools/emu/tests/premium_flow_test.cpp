@@ -328,7 +328,7 @@ int main() {
   // ------------------------------------------------------------ every premium species present
   {
     int species = 0;
-    static const int ROSTER[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 172, 25, 26, 133, 134, 135, 136, 10, 11, 12 };
+    static const int ROSTER[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 172, 25, 26, 133, 134, 135, 136, 10, 11, 12, 16, 17, 18, 92, 93, 94, 147, 148, 149, 58, 59, 143 };
     for (int dex : ROSTER) {
       if (!hasPack(dir, dex)) continue;
       species++;
@@ -396,7 +396,7 @@ int main() {
 
   // ------------------------------------------------------------ evolution, through the real evolve action
   {
-    const int line[][2] = { { 1, 2 }, { 2, 3 }, { 4, 5 }, { 5, 6 }, { 7, 8 }, { 8, 9 }, { 172, 25 }, { 25, 26 }, { 133, 134 }, { 10, 11 }, { 11, 12 } };
+    const int line[][2] = { { 1, 2 }, { 2, 3 }, { 4, 5 }, { 5, 6 }, { 7, 8 }, { 8, 9 }, { 172, 25 }, { 25, 26 }, { 133, 134 }, { 10, 11 }, { 11, 12 }, { 16, 17 }, { 17, 18 }, { 92, 93 }, { 93, 94 }, { 147, 148 }, { 148, 149 }, { 58, 59 } };
     for (auto &pr : line)
     // Eevee branches at random among its eight forms (preferring one not yet in the
     // Pokedex), so it is evolved repeatedly: every form it becomes is checked, premium

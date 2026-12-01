@@ -48,9 +48,12 @@ inline int clampCenterX(int cx, int groundY, int widthPx, int heightPx) {
 }
 
 // ---------------------------------------------------------------- personality
-// One archetype is implemented in V1. The others will be new rows in
-// profileFor(), not new code.
-enum Archetype : uint8_t { ARCH_DEFAULT = 0, ARCH_GENTLE };
+// Archetypes are rows, not code: each is how often the creature strolls, how
+// long it rests and which gestures it prefers. Every one stays calm by the same
+// rules (never the same gesture twice, a quiet gap after each gesture, needs
+// shown gently), so a lively species is livelier, never frantic.
+enum Archetype : uint8_t { ARCH_DEFAULT = 0, ARCH_GENTLE, ARCH_ENERGETIC, ARCH_PLAYFUL, ARCH_CURIOUS, ARCH_CONFIDENT,
+                           ARCH_SLEEPY, ARCH_COUNT };
 
 struct Profile {
   uint8_t  archetype;
@@ -68,9 +71,41 @@ constexpr Profile PROFILE_DEFAULT = { ARCH_DEFAULT, 35, 25, 2000, 5000, 0,    1,
 // Gentle, affectionate, relaxed, now and then curious (Bulbasaur): mostly still
 // and breathing, a soft nod now and then, rarely a bigger pose, short strolls.
 constexpr Profile PROFILE_GENTLE  = { ARCH_GENTLE,  16, 30, 3500, 8500, 3500, 6, 3, 1, 90 };
+// Energetic (Charmander, Pikachu, Jolteon): out and about, short rests, happy poses.
+constexpr Profile PROFILE_ENERGETIC = { ARCH_ENERGETIC, 40, 32, 1600, 4200, 2000, 2, 2, 3, 176 };
+// Playful (Squirtle, Pichu, Flareon): bouncy, hops and grins, middling walks.
+constexpr Profile PROFILE_PLAYFUL   = { ARCH_PLAYFUL,   32, 34, 2000, 5000, 2200, 2, 2, 3, 150 };
+// Curious (Eevee, Caterpie): looks around and sniffs at things, short explorations.
+constexpr Profile PROFILE_CURIOUS   = { ARCH_CURIOUS,   30, 32, 2500, 6000, 2500, 5, 2, 1, 140 };
+// Confident (Charmeleon, Charizard, Wartortle, Blastoise, Raichu): composed, unhurried, a proud pose now and then.
+constexpr Profile PROFILE_CONFIDENT = { ARCH_CONFIDENT, 22, 26, 3200, 7500, 3200, 3, 3, 2, 120 };
+// Sleepy (Snorlax, Metapod): long rests, the odd yawn or stretch, rarely moves.
+constexpr Profile PROFILE_SLEEPY    = { ARCH_SLEEPY,     8, 22, 5000, 11000, 5000, 6, 1, 0, 60 };
+
+// Species with a premium character get a personality that suits it; everything
+// else keeps the original feel (ARCH_DEFAULT).
+inline uint8_t archetypeFor(int16_t dex) {
+  switch (dex) {
+    case 1: case 2: case 3: case 134: case 12: case 16: case 148: return ARCH_GENTLE;   // Bulbasaur line, Vaporeon, Butterfree, Pidgey, Dragonair
+    case 4: case 25: case 135: case 58: return ARCH_ENERGETIC;             // Charmander, Pikachu, Jolteon, Growlithe
+    case 7: case 172: case 136: case 92: case 93: case 94: case 149: return ARCH_PLAYFUL;  // Squirtle, Pichu, Flareon, Gastly line, Dragonite
+    case 133: case 10: case 147: return ARCH_CURIOUS;                       // Eevee, Caterpie, Dratini
+    case 5: case 6: case 8: case 9: case 26: case 17: case 18: case 59: return ARCH_CONFIDENT;  // + Pidgeotto, Pidgeot, Arcanine
+    case 11: case 143: return ARCH_SLEEPY;                                  // Metapod, Snorlax
+    default: return ARCH_DEFAULT;
+  }
+}
 
 inline const Profile &profileFor(int16_t dex) {
-  return dex == 1 ? PROFILE_GENTLE : PROFILE_DEFAULT;
+  switch (archetypeFor(dex)) {
+    case ARCH_GENTLE: return PROFILE_GENTLE;
+    case ARCH_ENERGETIC: return PROFILE_ENERGETIC;
+    case ARCH_PLAYFUL: return PROFILE_PLAYFUL;
+    case ARCH_CURIOUS: return PROFILE_CURIOUS;
+    case ARCH_CONFIDENT: return PROFILE_CONFIDENT;
+    case ARCH_SLEEPY: return PROFILE_SLEEPY;
+    default: return PROFILE_DEFAULT;
+  }
 }
 
 // ---------------------------------------------------------------- needs
