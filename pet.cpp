@@ -1409,6 +1409,8 @@ void Pet::save() {
   ok &= prefs.putUShort("stprm", stepRem) == 2;
   ok &= prefs.putUShort("actd", actToday) == 2;
   ok &= prefs.putUInt("actday", actDay) == 4;
+  ok &= prefs.putUInt("gday", giftDay) == 4;
+  ok &= prefs.putUInt("trsr", treasures) == 4;
   ok &= prefs.putBytes("bitems", battleItems, sizeof(battleItems)) == sizeof(battleItems);
   ok &= prefs.putUChar("bond", bond) == 1;
   ok &= prefs.putUShort("medal", medals) == 2;
@@ -1486,6 +1488,8 @@ void Pet::load() {
   stepRem = prefs.getUShort("stprm", 0);
   actToday = prefs.getUShort("actd", 0);
   actDay = prefs.getUInt("actday", 0);
+  giftDay = prefs.getUInt("gday", 0);
+  treasures = prefs.getUInt("trsr", 0);
   memset(battleItems, 0, sizeof(battleItems)); // old saves have no inventory key
   loadBlob(prefs, "bitems", battleItems, sizeof(battleItems));
   for (uint8_t i = 0; i < BI_COUNT; i++) if (battleItems[i] > 99) battleItems[i] = 99;
@@ -1530,4 +1534,11 @@ void Pet::load() {
   checkLearnGates();
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
   if (speciesId >= 1) registerSpecies(speciesId);
+}
+
+bool Pet::addTreasure(uint8_t t) {
+  if (t >= 32 || (treasures >> t) & 1u) return false;
+  treasures |= 1u << t;
+  pendingSave = true;
+  return true;
 }

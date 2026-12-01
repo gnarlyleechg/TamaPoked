@@ -49,6 +49,7 @@
 #include "premium.h"
 #include "explore.h"
 #include "noart.h"   // speciesHasArt(): exploration only meets species it can draw
+#include "gifts.h"
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
@@ -1855,6 +1856,7 @@ void onSwipe(int dir) {
   }
 }
 
+static bool giftHit(int16_t x, int16_t y);
 void onTap(int16_t x, int16_t y) {
   if (paintOpen) { paintTap(x, y); return; }
   if (touchCalOpen) {
@@ -2215,6 +2217,7 @@ void onTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return;
   }
+  if (giftHit(x, y)) { openGift(); return; }   // the day's little gift
   // tocar al bicho = caricia
   if (inPetZone(x, y)) {
     pet.caress();
@@ -2487,6 +2490,72 @@ void bootReport() {
   gCrumbMagic = 0;   // one report per crash, not on every later boot
 }
 
+// ---------- daily discoveries (gifts.h) ----------
+// Once a day a little gift box waits beside the companion; opening it is all
+// there is to it. Treasures collect on the shelf (Activities > Explore).
+char giftMsg[40] = "";
+uint32_t giftMsgUntil = 0;
+#define GIFT_X 128
+#define GIFT_Y 274
+static uint32_t giftToday() { const uint32_t e = rtcEpoch(); return e ? e / 86400 : 0; }
+bool giftWaiting() {
+  return !pet.isEgg() && !pet.sleeping && pet.ceremony == CER_NONE && !pet.evolving() &&
+         gifts::waiting(giftToday(), pet.giftDay);
+}
+static void drawGiftBox(int x, int y, uint32_t now) {
+  const int bob = (int)((now / 260) % 4 == 0 ? -3 : 0);
+  y += bob;
+  gfx->fillRoundRect(x - 17, y - 22, 34, 26, 4, C565(232, 72, 90));          // box
+  gfx->fillRect(x - 3, y - 22, 6, 26, C565(255, 214, 90));                   // ribbon
+  gfx->fillRoundRect(x - 20, y - 30, 40, 10, 3, C565(246, 98, 112));         // lid
+  gfx->fillRect(x - 3, y - 30, 6, 10, C565(255, 214, 90));
+  gfx->fillCircle(x - 7, y - 33, 5, C565(255, 214, 90)); gfx->fillCircle(x + 7, y - 33, 5, C565(255, 214, 90));   // bow
+  gfx->drawRoundRect(x - 17, y - 22, 34, 26, 4, UI_INK); gfx->drawRoundRect(x - 20, y - 30, 40, 10, 3, UI_INK);
+  if ((now / 400) & 1) { gfx->fillCircle(x + 22, y - 36, 2, UI_WHITE); gfx->fillCircle(x - 24, y - 14, 2, UI_WHITE); }
+}
+void drawGift() {
+  if (!giftWaiting()) return;
+  drawGiftBox(GIFT_X, GIFT_Y, millis());
+}
+static bool giftHit(int16_t x, int16_t y) {
+  return giftWaiting() && x >= GIFT_X - 30 && x <= GIFT_X + 30 && y >= GIFT_Y - 46 && y <= GIFT_Y + 12;
+}
+bool companionOffer(uint8_t kind);
+void openGift() {
+  const uint32_t today = giftToday();
+  const uint8_t kind = gifts::giftFor(today, pet.treasures);
+  const char *who = DEX_TBL[pet.speciesId].name;
+  pet.markGift(today);
+  switch (kind) {
+    case gifts::G_TREASURE: {
+      const uint8_t t = gifts::anyNewTreasure(pet.treasures, gifts::mix(today));
+      if (t != 0xFF && pet.addTreasure(t)) { snprintf(giftMsg, sizeof(giftMsg), "a gift: a %s!", gifts::treasureName(t)); sfxPlay(SFX_MEDAL); break; }
+    }  // collection complete: a few coins instead
+    // fall through
+    case gifts::G_COINS:
+      pet.earnCoins(gifts::GIFT_COINS); snprintf(giftMsg, sizeof(giftMsg), "a gift: %u coins!", (unsigned)gifts::GIFT_COINS); sfxPlay(SFX_HEART); break;
+    case gifts::G_POTION:
+      if (pet.findBattleItem(BI_POTION)) snprintf(giftMsg, sizeof(giftMsg), "a gift: a POTION!");
+      else { pet.earnCoins(gifts::GIFT_COINS); snprintf(giftMsg, sizeof(giftMsg), "a gift: %u coins!", (unsigned)gifts::GIFT_COINS); }
+      sfxPlay(SFX_HEART); break;
+    default:
+      if (pet.fullness < 95) pet.feedBerry((uint8_t)(today % 4)); else pet.cheer(explore::BERRY_FULL_JOY, 0);
+      snprintf(giftMsg, sizeof(giftMsg), "a gift: berries!"); sfxPlay(SFX_EAT); break;
+  }
+  (void)who;
+  pet.cheer(4, 1);
+  giftMsgUntil = millis() + 4000;
+  companionOffer(companion::RX_CELEBRATE);
+}
+
+// A personality's favourite activity makes it a little happier (joy only).
+static const char *const FAV_NAME[] = { "fishing", "penalty kicks", "exploring", "treasure hunts", "battles" };
+static void favouriteCheer(uint8_t fav, char *msg, size_t n) {
+  if (pet.isEgg() || gifts::favourite(companion::archetypeFor(pet.speciesId)) != fav) return;
+  pet.cheer(gifts::FAV_JOY, 0);
+  if (msg) snprintf(msg, n, "%s loves %s!", DEX_TBL[pet.speciesId].name, FAV_NAME[fav]);
+}
+
 void render() {
   crumbDrop();   // so a crash can name the screen it happened on
   if (pet.awaitingStarter()) {  // primera partida: region y luego inicial
@@ -2628,11 +2697,12 @@ void render() {
     char name[28];
     const char *base = pet.nick[0] ? pet.nick : d.name;
     snprintf(name, sizeof(name), T(S_NAME_FMT), pet.shiny ? "*" : "", base, pet.level());
-    drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg());
+    drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, giftMsgUntil && millis() < giftMsgUntil ? giftMsg : statusMsg());
     drawStreakBadge();
     drawPet();
     drawBath();
     drawPoops();
+    drawGift();
     // panel inferior: base limpia para barras y botones sobre el paisaje
     gfx->fillRect(0, 312, 466, 154, gNight ? UI_BG_NIGHT : UI_BG_DAY);
     drawBars();
@@ -3886,6 +3956,7 @@ bool startWildBattle() {
   if (!battleOpen) return false;
   btlRegion = gymRegion;
   btlSay(T(S_WILD_APPEARED_FMT), btlFoe.name);
+  favouriteCheer(gifts::FAV_BATTLE, nullptr, 0);   // a confident companion loves a good battle
   return true;
 }
 
@@ -6189,7 +6260,14 @@ static void drawFishScene() {
   gfx->drawRect(L, T, FISH_ART_W * 2, FISH_ART_H * 2, UI_INK);
 
   int petX = L + 80, ground = WATER_Y - 2;                                    // your creature
-  if (pmd.loaded) drawPmdAct(PMD_IDLE, petX, ground, now, true, false, 3);
+  if (prem.loaded && !pet.isEgg()) {                                           // premium: it watches, perks up, cheers
+    uint8_t a = premium::A_IDLE; uint32_t t = now; bool loop = true;
+    if (fishPhase == 2) a = premium::A_LOOK;
+    else if (fishPhase == 3 && now - fishAt < 1800) { a = premium::A_HAPPY; t = now - fishAt; loop = false; }
+    else if (fishPhase == 4 && now - fishAt < 1400) { a = premium::A_NOD; t = now - fishAt; loop = false; }
+    prem.setNight(false);
+    premDraw(a, t, loop, true, petX, ground + 4);
+  } else if (pmd.loaded) drawPmdAct(PMD_IDLE, petX, ground, now, true, false, 3);
   else if (mon.loaded) {
     int sc = (mon.h * 2 > 130) ? 1 : 2, w = mon.w * sc, h = mon.h * sc;
     uint16_t fm = mon.frameMs ? mon.frameMs : 100, fi = (now / fm) % mon.frames;
@@ -6350,6 +6428,7 @@ bool startWildBattleWith(int16_t dex) {
   if (!battleOpen) return false;
   btlRegion = gymRegion;
   btlSay(T(S_WILD_APPEARED_FMT), btlFoe.name);
+  favouriteCheer(gifts::FAV_BATTLE, nullptr, 0);   // a confident companion loves a good battle
   return true;
 }
 
@@ -6377,6 +6456,7 @@ static void exploreBegin(uint8_t biome) {
   expPhase = 1; expX = expFromX = expToX = 110; expSpot = -1; expWalking = false;
   expReact = premium::A_IDLE; expMsg[0] = 0;
   if (!pet.isEgg()) snprintf(expMsg, sizeof(expMsg), "where should we look?");
+  favouriteCheer(gifts::FAV_EXPLORE, expMsg, sizeof(expMsg));
 }
 
 static const char *const EXP_ITEM_NAME[BI_COUNT] = { "a POTION!", "a SUPER POTION!", "a FULL HEAL!" };
@@ -6411,10 +6491,15 @@ static void exploreReveal(uint8_t i, uint32_t now) {
       }
       break;
     }
-    case explore::F_RARE:
-      actPay(explore::RARE_COINS); pet.cheer(explore::RARE_JOY, 1);
-      snprintf(expMsg, sizeof(expMsg), "a shiny stone! %s", actMsg);
+    case explore::F_RARE: {
+      // a keepsake from this place for the treasure shelf; once a place's four
+      // are all found, a shiny stone (coins) instead
+      const uint8_t t = gifts::newTreasure(pet.treasures, expTrip.biome, r);
+      pet.cheer(explore::RARE_JOY, 1);
+      if (t != 0xFF && pet.addTreasure(t)) snprintf(expMsg, sizeof(expMsg), "a treasure: %s!", gifts::treasureName(t));
+      else { actPay(explore::RARE_COINS); snprintf(expMsg, sizeof(expMsg), "a shiny stone! %s", actMsg); }
       expReact = premium::A_POSE; sfxPlay(SFX_LEVEL); break;
+    }
     default:
       pet.cheer(explore::SURPRISE_JOY, 0);
       snprintf(expMsg, sizeof(expMsg), "%s", explore::surprise(expTrip.biome, r));
@@ -6428,6 +6513,54 @@ static void exploreStep(uint32_t now) {
   const uint32_t dur = 260 + (uint32_t)abs(expToX - expFromX) * 5;
   if (d >= dur) { expX = expToX; expWalking = false; if (expSpot >= 0) exploreReveal((uint8_t)expSpot, now); }
   else expX = (int16_t)(expFromX + (expToX - expFromX) * (int32_t)d / (int32_t)dur);
+}
+
+#define EXP_CARD_Y(i) (90 + (i) * 74)
+#define EXP_CARD_H 66
+uint8_t expShelfPick = 0xFF;
+#define SHELF_X(t) (CX - 105 + ((t) % 4) * 70)
+#define SHELF_Y(t) (104 + ((t) / 4) * 46)
+
+// one keepsake: coloured by the place it comes from, a shape of its own
+static void drawTreasureIcon(uint8_t t, int x, int y, bool found) {
+  static const uint16_t BIOME_COL[6] = { C565(120, 200, 90), C565(120, 200, 230), C565(170, 120, 70),
+                                         C565(240, 110, 60), C565(170, 170, 190), C565(200, 235, 255) };
+  if (!found) {
+    gfx->fillCircle(x, y, 18, C565(214, 206, 196)); gfx->drawCircle(x, y, 18, C565(170, 160, 150));
+    gfx->setTextSize(2); gfx->setTextColor(C565(150, 140, 130)); gfx->setCursor(x - 5, y - 7); gfx->print("?");
+    return;
+  }
+  const uint16_t c = BIOME_COL[gifts::treasureBiome(t) % 6], d = lerp565(c, UI_INK, 3, 8);
+  gfx->fillCircle(x, y, 19, UI_WHITE); gfx->drawCircle(x, y, 19, d);
+  switch (t % 4) {
+    case 0: gfx->fillCircle(x, y, 11, c); gfx->drawCircle(x, y, 11, d); gfx->fillCircle(x - 4, y - 4, 3, UI_WHITE); break;
+    case 1: gfx->fillTriangle(x, y - 13, x - 12, y + 9, x + 12, y + 9, c); gfx->fillTriangle(x, y + 13, x - 12, y - 5, x + 12, y - 5, c); break;
+    case 2: gfx->fillRoundRect(x - 6, y - 13, 12, 26, 6, c); gfx->drawRoundRect(x - 6, y - 13, 12, 26, 6, d); gfx->drawFastVLine(x, y - 11, 22, d); break;
+    default: gfx->fillTriangle(x, y - 13, x - 10, y, x + 10, y, c); gfx->fillTriangle(x, y + 13, x - 10, y, x + 10, y, c);
+             gfx->drawLine(x, y - 13, x - 10, y, d); gfx->drawLine(x, y - 13, x + 10, y, d); break;
+  }
+}
+
+static void renderTreasureShelf() {
+  char b[48];
+  gfx->setTextColor(UI_INK); gfx->setTextSize(2);
+  snprintf(b, sizeof(b), "TREASURES %u/%u", (unsigned)gifts::count(pet.treasures), (unsigned)gifts::TREASURES);
+  gfx->setCursor(CX - (int)strlen(b) * 6, 54); gfx->print(b);
+  for (uint8_t t = 0; t < gifts::TREASURES; t++) {
+    drawTreasureIcon(t, SHELF_X(t), SHELF_Y(t), gifts::has(pet.treasures, t));
+    if (t == expShelfPick) gfx->drawCircle(SHELF_X(t), SHELF_Y(t), 22, C565(250, 190, 60));
+  }
+  gfx->setTextSize(1);
+  const char *line = expShelfPick == 0xFF ? "find them exploring, or in a gift"
+                   : gifts::has(pet.treasures, expShelfPick) ? gifts::treasureName(expShelfPick)
+                   : "not found yet";
+  if (expShelfPick != 0xFF && gifts::has(pet.treasures, expShelfPick)) {
+    snprintf(b, sizeof(b), "%s - from the %s", gifts::treasureName(expShelfPick), explore::biomeName(gifts::treasureBiome(expShelfPick)));
+    line = b;
+  }
+  gfx->setCursor(CX - (int)strlen(line) * 3, 382); gfx->print(line);
+  chessButton(CX - 50, 396, 100, 36, "BACK", UI_TRACK);
+  gfx->flush();
 }
 
 static void drawBackdropThumb(int x, int y, int w, int h, uint8_t biome, bool night) {   // 1x crop of a backdrop
@@ -6486,18 +6619,21 @@ static void renderExplore() {
     const int8_t home = (!pet.isEgg() && pet.speciesId > 0) ? (int8_t)DEX_TBL[pet.speciesId].biome : -1;
     explore::destinations(actDayNow(), home, expDest);
     for (int i = 0; i < 3; i++) {
-      const int y = 96 + i * 82;
-      gfx->fillRoundRect(CX - 168, y, 336, 72, 14, UI_WHITE);
-      gfx->drawRoundRect(CX - 168, y, 336, 72, 14, UI_INK);
-      drawBackdropThumb(CX - 160, y + 8, 150, 56, expDest[i], night);
+      const int y = EXP_CARD_Y(i);
+      gfx->fillRoundRect(CX - 168, y, 336, EXP_CARD_H, 14, UI_WHITE);
+      gfx->drawRoundRect(CX - 168, y, 336, EXP_CARD_H, 14, UI_INK);
+      drawBackdropThumb(CX - 160, y + 7, 150, 52, expDest[i], night);
       gfx->setTextSize(2); gfx->setTextColor(UI_INK);
-      gfx->setCursor(CX + 4, y + 20); gfx->print(explore::biomeName(expDest[i]));
-      if (expDest[i] == home) { gfx->setTextSize(1); gfx->setCursor(CX + 4, y + 44); gfx->print("its favourite place!"); }
+      gfx->setCursor(CX + 4, y + 18); gfx->print(explore::biomeName(expDest[i]));
+      if (expDest[i] == home) { gfx->setTextSize(1); gfx->setCursor(CX + 4, y + 42); gfx->print("its favourite place!"); }
     }
-    chessButton(CX - 50, 352, 100, 40, "BACK", UI_TRACK);
+    snprintf(b, sizeof(b), "TREASURES %u/%u", (unsigned)gifts::count(pet.treasures), (unsigned)gifts::TREASURES);
+    chessButton(CX - 100, 314, 200, 34, b, C565(250, 214, 120));
+    chessButton(CX - 50, 358, 100, 38, "BACK", UI_TRACK);
     gfx->flush();
     return;
   }
+  if (expPhase == 3) { renderTreasureShelf(); return; }
   const BattleBackdrop &bk = BATTLE_BACKDROPS[expTrip.biome < 6 ? expTrip.biome : 0];
   drawIndexedBackdrop(0, 0, ARENA_W, ARENA_H, bk.pixels, bk.palettes[night]);
   gfx->fillRoundRect(CX - 70, 34, 140, 26, 10, UI_WHITE); gfx->drawRoundRect(CX - 70, 34, 140, 26, 10, UI_INK);
@@ -6549,10 +6685,19 @@ void exploreTap(int16_t x, int16_t y) {
   const uint32_t now = millis();
   if (expPhase == 0) {
     for (int i = 0; i < 3; i++) {
-      const int yy = 96 + i * 82;
-      if (x >= CX - 168 && x <= CX + 168 && y >= yy && y <= yy + 72) { exploreBegin(expDest[i]); sfxPlay(SFX_TAP); return; }
+      const int yy = EXP_CARD_Y(i);
+      if (x >= CX - 168 && x <= CX + 168 && y >= yy && y <= yy + EXP_CARD_H) { exploreBegin(expDest[i]); sfxPlay(SFX_TAP); return; }
     }
-    if (x >= CX - 60 && x <= CX + 60 && y >= 346 && y <= 398) { sfxPlay(SFX_TAP); exploreLeave(); actState = 0; }
+    if (x >= CX - 100 && x <= CX + 100 && y >= 310 && y <= 350) { expPhase = 3; expShelfPick = 0xFF; sfxPlay(SFX_TAP); return; }
+    if (x >= CX - 60 && x <= CX + 60 && y >= 354 && y <= 400) { sfxPlay(SFX_TAP); exploreLeave(); actState = 0; }
+    return;
+  }
+  if (expPhase == 3) {                                  // the treasure shelf
+    if (y >= 392) { expPhase = 0; sfxPlay(SFX_TAP); return; }
+    for (uint8_t t = 0; t < gifts::TREASURES; t++) {
+      const int cx = SHELF_X(t), cy = SHELF_Y(t);
+      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= 22 * 22) { expShelfPick = t; sfxPlay(SFX_TAP); return; }
+    }
     return;
   }
   if (expPhase == 2) {
@@ -6623,7 +6768,7 @@ void renderAct() {
     gfx->print("PRIEN LAKE PARK");
     gfx->setTextColor(UI_INK);
     gfx->setTextSize(2);
-    const char *head = fishPhase == 0 ? "tap to cast" : fishPhase == 1 ? "wait for a bite..." : fishPhase == 2 ? "TAP NOW!" : actMsg;
+    const char *head = fishPhase == 0 ? (actMsg[0] ? actMsg : "tap to cast") : fishPhase == 1 ? "wait for a bite..." : fishPhase == 2 ? "TAP NOW!" : actMsg;
     gfx->setCursor(CX - (int)strlen(head) * 6, 92);
     gfx->print(head);
     if (fishPhase == 3 || fishPhase == 4) {
@@ -6639,7 +6784,7 @@ void renderAct() {
     drawPenaltyScene();
     gfx->setTextColor(UI_INK);
     gfx->setTextSize(2);
-    const char *line = (penPhase == 0 && penShots < 5) ? "tap to shoot!" : actMsg;
+    const char *line = (penPhase == 0 && penShots < 5) ? (penShots == 0 && actMsg[0] ? actMsg : "tap to shoot!") : actMsg;
     gfx->setCursor(CX - (int)strlen(line) * 6, 346);
     gfx->print(line);
     if (penShots >= 5) {
@@ -6657,7 +6802,7 @@ void renderAct() {
   gfx->setCursor(CX - 54, 56);
   gfx->print("TREASURE");
   gfx->setTextSize(1);
-  const char *tip = treasurePick == 9 ? "pick a chest" : actMsg;
+  const char *tip = treasurePick == 9 ? (actMsg[0] ? actMsg : "pick a chest") : actMsg;
   gfx->setCursor(CX - (int)strlen(tip) * 3, 92);
   gfx->print(tip);
   for (int i = 0; i < 3; i++) {
@@ -6688,13 +6833,13 @@ void actTap(int16_t x, int16_t y) {
   if (actState == 0) {
     if (x >= CX - 60 && x <= CX + 60 && y >= 334 && y <= 390) { sfxPlay(SFX_TAP); actOpen = false; return; }
     if (x >= CX - 100 && x <= CX + 100 && y >= 104 && y <= 154) { actState = 4; exploreLeave(); sfxPlay(SFX_TAP); return; }
-    if (x >= CX - 90 && x <= CX + 90 && y >= 278 && y <= 328) { actState = 3; penShots = 0; penGoals = 0; penPhase = 0; actMsg[0] = 0; sfxPlay(SFX_TAP); return; }
-    if (x >= CX - 90 && x <= CX + 90 && y >= 162 && y <= 212) { actState = 1; fishPhase = 0; actMsg[0] = 0; sfxPlay(SFX_TAP); return; }
-    if (x >= CX - 90 && x <= CX + 90 && y >= 220 && y <= 270) { actState = 2; treasurePick = 9; actMsg[0] = 0; sfxPlay(SFX_TAP); return; }
+    if (x >= CX - 90 && x <= CX + 90 && y >= 278 && y <= 328) { actState = 3; penShots = 0; penGoals = 0; penPhase = 0; actMsg[0] = 0; favouriteCheer(gifts::FAV_PENALTY, actMsg, sizeof(actMsg)); sfxPlay(SFX_TAP); return; }
+    if (x >= CX - 90 && x <= CX + 90 && y >= 162 && y <= 212) { actState = 1; fishPhase = 0; actMsg[0] = 0; favouriteCheer(gifts::FAV_FISHING, actMsg, sizeof(actMsg)); sfxPlay(SFX_TAP); return; }
+    if (x >= CX - 90 && x <= CX + 90 && y >= 220 && y <= 270) { actState = 2; treasurePick = 9; actMsg[0] = 0; favouriteCheer(gifts::FAV_TREASURE, actMsg, sizeof(actMsg)); sfxPlay(SFX_TAP); return; }
     return;
   }
   if (actState == 4) {
-    if (x >= CX - 60 && x <= CX + 60 && y >= 380 && y <= 428 && expPhase != 0) {   // BACK from a trip: to the activity list
+    if (x >= CX - 60 && x <= CX + 60 && y >= 380 && y <= 428 && (expPhase == 1 || expPhase == 2)) {   // BACK from a trip: to the activity list
       sfxPlay(SFX_TAP); exploreLeave(); actState = 0; return;
     }
     exploreTap(x, y);

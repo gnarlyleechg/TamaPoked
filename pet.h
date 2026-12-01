@@ -129,6 +129,8 @@ public:
   uint32_t stepsDay = 0;      // the day number stepsToday belongs to
   uint16_t stepRem = 0;       // steps toward the next coin
   uint16_t actToday = 0;      // coins from activities (fishing, treasure) today
+  uint32_t giftDay = 0;       // the day the companion's daily gift was last opened (gifts.h)
+  uint32_t treasures = 0;     // collected keepsakes, one bit each (gifts::TREASURES)
   uint32_t actDay = 0;
   uint8_t earnActivity(uint8_t n, uint32_t day);   // returns what the daily cap allowed
   void addSteps(uint16_t n, uint32_t day);
@@ -137,6 +139,8 @@ public:
   bool buyBattleItem(uint8_t item, uint16_t cost);
   bool findBattleItem(uint8_t item);              // exploration find: +1 into the bag (max 99)
   void cheer(uint8_t joyAmt, uint8_t bondAmt);    // a happy moment: joy, and bond within its daily cap
+  bool addTreasure(uint8_t t);                     // a new keepsake (false if already had)
+  void markGift(uint32_t day) { giftDay = day; pendingSave = true; }
   bool consumeBattleItem(uint8_t item);
   bool giveGift(uint8_t kind);  // shop gifts; false if it could not apply
   // vinculo (del bicho: sube lento con cuidado, se resetea al nacer otro)

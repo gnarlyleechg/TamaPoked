@@ -38,6 +38,8 @@ const SaveField SAVE_FIELDS[] = {
   // kids build: coins and steps
   { "coin", SK_U32 },   { "bitems", SK_BYTES }, { "stpd", SK_U16 },   { "stpday", SK_U32 }, { "stprm", SK_U16 },
   { "actd", SK_U16 },   { "actday", SK_U32 },
+  // daily discoveries: the gift day and the treasure collection
+  { "gday", SK_U32 },   { "trsr", SK_U32 },
 };
 const uint16_t SAVE_FIELD_COUNT = sizeof(SAVE_FIELDS) / sizeof(SAVE_FIELDS[0]);
 

@@ -162,6 +162,16 @@ Continue hands-on emulator review and targeted save/Paint reliability work. In p
 - **Measured packs (bytes · floor band · top row):** Bulbasaur 2,126,478 · 162..304 · 150; Ivysaur 2,239,169 · 174..292 · 167; Venusaur 2,454,187 · 190..276 · 160; Charmander 2,411,803 · 184..282 · 128; Charmeleon 2,525,584 · 191..275 · 130; Charizard 2,780,733 · 179..287 · 133; Squirtle 1,945,571 · 179..287 · 125; Wartortle 2,321,334 · 190..276 · 119; Blastoise 1,527,291 · 165..301 · 157; Pichu 1,928,379; Pikachu 1,868,583; Raichu 2,061,146; Eevee 2,368,747; Vaporeon 2,189,298; Jolteon 2,364,914; Flareon 2,227,499. Decode buffers 29-49 KB. One pack resident at a time.
 - Not verified: hardware (unchanged list above).
 
+## Gameplay expansion — 2026-12-01 (evening)
+
+Roster fixed at **36 premium species** by direction (all eight Eevee forms now premium; more Pokémon deferred until after the first release; the pipeline stays ready).
+
+- **Explore** (Activities, first row; `explore.h`): pick one of today's three destinations (meadow, beach, forest, volcano, mountain, snowfield — the battle backdrops; the companion's home biome always offered), then tap a bush, a rock or a sparkle. The companion walks over in its personality's way and finds berries, coins (activities' daily cap), battle-bag items, surprises, treasures, or a wild Pokémon of that biome that can be battled or greeted peacefully. Every spot gives something; nothing is taken away.
+- **Battles**: the foe is drawn from its own premium pack when it has one and measured free PSRAM leaves 1.2 MB spare after loading it (`premiumFileSize()` checks before any read); otherwise its PMD sprite. Released when the foe changes or the battle ends. Floating damage numbers over the side that was hit.
+- **Daily discoveries** (`gifts.h`): once a day a gift box waits beside the companion (berries, coins, a potion, or a treasure); 24 collectible treasures (four per biome) on a shelf (Explore > TREASURES), found as rare exploration finds and in gifts; a favourite activity per personality. No streaks or penalties; a day away is simply no gift. New save keys `gday`, `trsr` (old saves load defaults; in the backup schema).
+- **Fishing** uses the companion's premium art (watches, perks up at a bite, cheers a catch).
+- Tests added: `explore_test`, `battle_visual_test`, `gifts_test` (all with optional screenshot dirs), `premium_flow_test` covers all eight Eevee outcomes under controlled Pokédex conditions.
+
 ## Roster expansion, personalities and pet reactions — 2026-12-01 (afternoon)
 
 - **Premium roster: 31 species** (all 39 clips, packed, in-game recorded): the 9 Kanto starters; Pichu, Pikachu, Raichu; Eevee, Vaporeon, Jolteon, Flareon; Caterpie, Metapod, Butterfree; Pidgey, Pidgeotto, Pidgeot; Gastly, Haunter, Gengar; Dratini, Dragonair, Dragonite; Growlithe, Arcanine; Snorlax. New reusable rigs (private art repo): segmented crawler, hovering flyer, bird (wings as arms, pecking), floating ghost, serpent. Packs 0.9-2.8 MB, all < 3 MB; one resident at a time.
