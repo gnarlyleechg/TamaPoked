@@ -209,3 +209,15 @@ bool imuStepsOk() { return false; }
 void sdBackupDelete() {}
 bool sdBackupRestoreFresh() { return false; }
 void sdBackupTick(uint32_t, uint32_t) {}
+
+uint32_t premiumFileSize(int16_t dex) {
+  if (dex < 1 || dex > 999) return 0;
+  char name[24];
+  snprintf(name, sizeof(name), "/q%03u.bin", (unsigned)dex);
+  FILE *f = fopen((g_spriteDir + name).c_str(), "rb");
+  if (!f) return 0;
+  fseek(f, 0, SEEK_END);
+  const long n = ftell(f);
+  fclose(f);
+  return n > 0 ? (uint32_t)n : 0;
+}

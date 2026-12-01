@@ -571,3 +571,6 @@ struct Director {
 // host_impl.cpp in the emulator). False leaves the pack unloaded: the creature
 // is then drawn from its ordinary sprite.
 bool loadPremium(premium::Pack &p, int16_t dex);
+// Size of /mons/qNNN.bin without reading it (0 = absent). Used to decide, from
+// measured free PSRAM, whether a second pack may be loaded at all.
+uint32_t premiumFileSize(int16_t dex);

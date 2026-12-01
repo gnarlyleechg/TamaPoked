@@ -337,3 +337,14 @@ bool sdSerialCommand(const String &line) {
   }
   return false;
 }
+
+uint32_t premiumFileSize(int16_t dex) {
+  if (!sdReady || dex < 1 || dex > DEX_COUNT) return 0;
+  char path[24];
+  snprintf(path, sizeof(path), "/mons/q%03u.bin", (unsigned)dex);
+  File f = SD_MMC.open(path, FILE_READ);
+  if (!f) return 0;
+  const uint32_t n = f.size();
+  f.close();
+  return n;
+}

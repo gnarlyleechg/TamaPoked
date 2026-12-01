@@ -112,10 +112,12 @@ struct FakeSerial {
 };
 extern FakeSerial Serial;
 
+// Tests lower this to prove memory-guarded loading falls back cleanly.
+inline uint32_t &emuFreePsram() { static uint32_t v = 4UL * 1024 * 1024; return v; }
 struct FakeESP {
   uint32_t getFreeHeap() { return 294024; }
   uint32_t getMinFreeHeap() { return 281000; }
-  uint32_t getFreePsram() { return 4L * 1024 * 1024; }
+  uint32_t getFreePsram() { return emuFreePsram(); }
   void restart();
 };
 

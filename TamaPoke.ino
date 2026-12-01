@@ -71,6 +71,11 @@ PmdMon evoPmd;      // forma anterior, solo durante el parpadeo de evolucion
 // Smooth premium character (local /mons/qNNN.bin), drawn instead of the PMD
 // clips when present. pmd stays loaded: the companion decides in PMD terms.
 premium::Pack prem;
+// The foe's premium pack during a battle, loaded only when measured free PSRAM
+// leaves PREM_FOE_RESERVE to spare after it (never assumed); released when the
+// foe changes or the battle ends. Absent = the foe uses its PMD sprite.
+premium::Pack premFoe;
+#define PREM_FOE_RESERVE (1200UL * 1024UL)
 premium::Director premDir;
 premium::Mask premEvoSil;      // the previous form's outline, kept only for the evolution flash
 bool premEvoCelebrate = false;  // set while evolving: celebrate once the new form appears
@@ -543,6 +548,7 @@ uint8_t btlFoeAt = 0;
 // you, 1 is the foe.
 uint32_t btlLungeUntil[2] = { 0, 0 };   // acted: leans toward the opponent
 uint32_t btlHitUntil[2] = { 0, 0 };     // was hit: jitters and flashes
+uint16_t btlDmg[2] = { 0, 0 };          // HP the last hit took, shown floating over that side
 uint16_t btlHpShown[2] = { 0, 0 };      // bars ease toward the real value
 // Two streamed sprites, so the creatures can actually swing and flinch. They
 // cost ~135 KB of PSRAM each on average and are freed when the fight ends. The
@@ -3638,7 +3644,22 @@ static void drawBattleBack() {
 
 // Streams a side's sprite if it is not already the one loaded. Called whenever
 // a creature steps in, never per frame.
+static bool premDrawPack(premium::Pack &pk, uint8_t act, uint32_t t, bool loop, bool flip, int cx, int groundY);
+
+// The foe in premium art when it has a pack and memory clearly allows a second
+// one; the creature's own pack is never touched.
+static void btlSyncFoePremium(const Combatant &c) {
+  if (premFoe.loaded && premFoe.dex == c.dex && !c.shiny) return;
+  premFoe.unload();
+  if (c.shiny || c.dex < 1 || c.dex > DEX_COUNT || (prem.loaded && prem.dex == c.dex)) return;
+  const uint32_t need = premiumFileSize(c.dex);
+  if (!need) return;
+  if ((uint32_t)ESP.getFreePsram() < need + need / 8 + PREM_FOE_RESERVE) return;   // file + decode/tables + reserve
+  loadPremium(premFoe, c.dex);
+}
+
 static void btlSyncSprite(uint8_t who, const Combatant &c) {
+  if (who == 1) btlSyncFoePremium(c);
   int16_t key = c.dex * (c.shiny ? -1 : 1);
   if (btlPmdDex[who] == key && btlPmd[who].loaded) return;
   btlPmd[who].unload();
@@ -3648,6 +3669,7 @@ static void btlSyncSprite(uint8_t who, const Combatant &c) {
 }
 
 static void btlFreeSprites() {
+  premFoe.unload();
   for (int i = 0; i < 2; i++) { btlPmd[i].unload(); btlPmdDex[i] = 0; }
 }
 
@@ -4019,8 +4041,8 @@ static void btlResolve(uint8_t yourMove) {
   const uint16_t hpA = a->hp, hpB = b->hp;
   if (ma) {
     battleAct(*a, *b, ma, lg);
-    if (a->hp < hpA) btlHitUntil[first] = now + BTL_HIT_MS;
-    if (b->hp < hpB) btlHitUntil[second] = now + BTL_HIT_MS;
+    if (a->hp < hpA) { btlHitUntil[first] = now + BTL_HIT_MS; btlDmg[first] = hpA - a->hp; }
+    if (b->hp < hpB) { btlHitUntil[second] = now + BTL_HIT_MS; btlDmg[second] = hpB - b->hp; }
     btlNarrate(*a, *b, lg);
     if (lg.damage && !lg.hurtSelf) btlLungeUntil[first] = now + BTL_LUNGE_MS;
   }
@@ -4028,8 +4050,8 @@ static void btlResolve(uint8_t yourMove) {
     const uint16_t replyHpA = a->hp, replyHpB = b->hp;
     const uint32_t replyAt = now + BTL_LUNGE_MS;
     battleAct(*b, *a, mb, lg);
-    if (a->hp < replyHpA) btlHitUntil[first] = replyAt + BTL_HIT_MS;
-    if (b->hp < replyHpB && !btlHitUntil[second]) btlHitUntil[second] = replyAt + BTL_HIT_MS;
+    if (a->hp < replyHpA) { btlHitUntil[first] = replyAt + BTL_HIT_MS; btlDmg[first] = replyHpA - a->hp; }
+    if (b->hp < replyHpB && !btlHitUntil[second]) { btlHitUntil[second] = replyAt + BTL_HIT_MS; btlDmg[second] = replyHpB - b->hp; }
     btlNarrate(*b, *a, lg);
     if (lg.damage && !lg.hurtSelf) btlLungeUntil[second] = replyAt + BTL_LUNGE_MS;
   }
@@ -4193,21 +4215,23 @@ static void btlSide(int tx, int ty, int sx, int sy, const Combatant &c, uint8_t 
   // The premium character fights in its own clips; it faces the foe (yours
   // stands on the left, so it is mirrored). Vine Whip and the leaf burst take
   // turns, fitted into the lunge like the PMD attack below.
-  if (prem.loaded && c.dex == prem.dex && !c.shiny && prem.has(premium::A_READY)) {
+  premium::Pack *pk = (prem.loaded && c.dex == prem.dex && !c.shiny) ? &prem
+                    : (who == 1 && premFoe.loaded && c.dex == premFoe.dex && !c.shiny) ? &premFoe : nullptr;
+  if (pk && pk->has(premium::A_READY)) {
     uint8_t act = premium::A_READY;
     bool loop = true;
     uint32_t t = now;
     if (lunging) {
-      act = (((btlLungeUntil[who] / BTL_LUNGE_MS) & 1) && prem.has(premium::A_SPECIAL)) ? premium::A_SPECIAL : premium::A_ATTACK;
+      act = (((btlLungeUntil[who] / BTL_LUNGE_MS) & 1) && pk->has(premium::A_SPECIAL)) ? premium::A_SPECIAL : premium::A_ATTACK;
       loop = false;
-      t = (BTL_LUNGE_MS - lungeLeft) * prem.totalMs(act) / BTL_LUNGE_MS;
+      t = (BTL_LUNGE_MS - lungeLeft) * pk->totalMs(act) / BTL_LUNGE_MS;
     } else if (flinching) {
       act = premium::A_HURT;
       loop = false;
       t = BTL_HIT_MS - hitLeft;
     }
-    prem.setNight(false);
-    if (premDraw(act, t, loop, who == 0, sx + 24 + ox, sy + 78 + oy)) return;
+    pk->setNight(false);
+    if (premDrawPack(*pk, act, t, loop, who == 0, sx + 24 + ox, sy + 78 + oy)) return;
   }
   // Real PMD playback when the sprite streamed: attack while lunging, hurt
   // while flinching, idle otherwise. `has()` guards every one, because not
@@ -4352,6 +4376,24 @@ void renderBattle() {
   // name like BLASTOISE was losing its first characters off the edge
   btlSide(82, 82, 300, 76, btlFoe, 1);    // leave room above the foe for attack effects
   btlSide(250, 190, 76, 168, btlYou, 0);  // you read bottom-right, sprite bottom-left
+  // How much a hit took, floating up over whoever took it (clear, wordless feedback).
+  {
+    const uint32_t nowD = millis();
+    const int dx[2] = { 76 + 40, 300 + 30 }, dy[2] = { 168 + 10, 76 + 4 };
+    for (int w = 0; w < 2; w++) {
+      if (!btlHitUntil[w] || !btlDmg[w]) continue;
+      const uint32_t left = btlHitUntil[w] - nowD;
+      if (left > BTL_HIT_MS) continue;                       // not started yet (a reply still to come)
+      const int rise = (int)((BTL_HIT_MS - left) * 26 / BTL_HIT_MS);
+      char d[8]; snprintf(d, sizeof d, "-%u", (unsigned)btlDmg[w]);
+      const int x = dx[w] - (int)strlen(d) * 9, y = dy[w] - rise;
+      gfx->setTextSize(3);
+      gfx->setTextColor(UI_INK);
+      for (int k = 0; k < 4; k++) { gfx->setCursor(x + (k & 1 ? 2 : -2), y + (k & 2 ? 2 : -2)); gfx->print(d); }
+      gfx->setTextColor(w == 0 ? C565(255, 120, 100) : UI_WHITE);
+      gfx->setCursor(x, y); gfx->print(d);
+    }
+  }
 
   // Waiting on the other device. Without this the screen is identical to the
   // one where it is your turn, so a tap that has been sent and a tap that was
@@ -7965,20 +8007,26 @@ int emuLastPremX0 = 0, emuLastPremY0 = 0, emuLastPremW = 0, emuLastPremH = 0;
 #endif
 // One premium frame, its anchor on (cx, groundY). False if the pack turns out
 // damaged: it is dropped and the ordinary sprite takes over from then on.
-bool premDraw(uint8_t act, uint32_t t, bool loop, bool flip, int cx, int groundY) {
-  if (!prem.has(act)) act = premium::A_IDLE;
-  const uint8_t f = prem.frameAt(act, t, loop);
-  const uint8_t *img = prem.image(act, f);
-  if (!img) { prem.unload(); return false; }
-  const premium::ActInfo &a = prem.acts[act];
+static bool premDrawPack(premium::Pack &pk, uint8_t act, uint32_t t, bool loop, bool flip, int cx, int groundY) {
+  if (!pk.has(act)) act = premium::A_IDLE;
+  const uint8_t f = pk.frameAt(act, t, loop);
+  const uint8_t *img = pk.image(act, f);
+  if (!img) { pk.unload(); return false; }
+  const premium::ActInfo &a = pk.acts[act];
   const int x0 = flip ? cx - (a.w - 1 - a.ax) : cx - a.ax;
   const int y0 = groundY - a.ay;
-  premium::blit(gfx->getFramebuffer(), LCD_WIDTH, LCD_HEIGHT, img, a.w, a.h, x0, y0, flip, prem.shown, prem.alpha);
+  premium::blit(gfx->getFramebuffer(), LCD_WIDTH, LCD_HEIGHT, img, a.w, a.h, x0, y0, flip, pk.shown, pk.alpha);
 #ifndef ARDUINO
-  emuLastPremAct = act; emuLastPremFlip = flip;
-  emuLastPremX0 = x0; emuLastPremY0 = y0; emuLastPremW = a.w; emuLastPremH = a.h;
+  if (&pk == &prem) {
+    emuLastPremAct = act; emuLastPremFlip = flip;
+    emuLastPremX0 = x0; emuLastPremY0 = y0; emuLastPremW = a.w; emuLastPremH = a.h;
+  }
 #endif
   return true;
+}
+
+bool premDraw(uint8_t act, uint32_t t, bool loop, bool flip, int cx, int groundY) {
+  return premDrawPack(prem, act, t, loop, flip, cx, groundY);
 }
 
 // The premium character on the home screen. The companion still decides what
