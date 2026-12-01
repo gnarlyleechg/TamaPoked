@@ -301,7 +301,9 @@ def fnv1a(data):
     return h
 
 
-def pack(acts, dex, out, tol=None):
+def pack(acts, dex, out, tol=None, walk_px=None):
+    """walk_px: floor (screen px) one loop of the walk clip covers; stored in header
+    bytes 10-11 in tenths (0 = the firmware default, the Bulbasaur stride)."""
     if tol is None:
         tol = tuple(int(x) for x in os.environ.get("TPK3_TOL", "1,2,1").split(","))
     # distinct images, by pixel content
@@ -372,7 +374,7 @@ def pack(acts, dex, out, tol=None):
         data += body
         off += len(body)
     rest = pal + recs + data
-    head = b"TPK3" + struct.pack("<BBHHHI", 1, len(act_blobs), len(entries), dex, 0, fnv1a(rest))
+    head = b"TPK3" + struct.pack("<BBHHHI", 1, len(act_blobs), len(entries), dex, int(round((walk_px or 0) * 10)), fnv1a(rest))
     blob = head + rest
     with open(out, "wb") as f:
         f.write(blob)

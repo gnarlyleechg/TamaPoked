@@ -117,3 +117,9 @@ Next: continue the emulator quality pass on the current local build, especially 
 
 - Local branch `codex/tamapoke-v324-development-candidate-2026-11-27`, on top of A3 (`682b1bf`; tag `a3-premium-bulbasaur`). Source: `local-only/premium-bulbasaur/` (`rig.py` + `brush.py` + `anims.py`; `build.py pack` regenerates `q001.bin`; `a3_checkpoint/` holds the previous art). Committed: `premium.h` (walk pace constants, `Director::holding()`), `TamaPoke.ino` (header text edge, bath bubbles, walk pace), tests, packer tolerance knob.
 - Stopped at the creative review checkpoint: Ivysaur, Venusaur and other species are not started. Open: judge the refined art on the real display; PSRAM headroom check; decide whether the vector approach is the production standard or whether hand-painted key art is wanted for the remaining species.
+
+## A3.2 Kanto starters — grass and fire checkpoint — 2026-12-01
+
+- Local branch `codex/tamapoke-v324-development-candidate-2026-11-27`, on A3.1 `2d88ac9`. Committed: `premium.h` (stride in header, measured floor band, `Mask`/`silhouette`/`blitShape`, director priming fix), `TamaPoke.ino` (`startEvolution`, premium evolution flash and celebration, per-pack walk pace and floor band), `pack_tpk3.py` (`walk_px`), tests, `companion_clips.cpp` (`SPECIES=<dex>`, `evolve` scenario). Evidence: STATUS.md.
+- Art source (local only): `local-only/premium-kanto/` — `python buildsp.py <species> pack` writes `out/<species>/q00N.bin`; copy it into `tools/sdcard/mons/`. In-game review: `bash krecord.sh <dex...>` (WSL) → `~/premium-work/kreview/<dex>/`.
+- Next: the water family (Squirtle, Wartortle, Blastoise) to the same bar, then the consolidated review package. Hardware checks remain unauthorized.

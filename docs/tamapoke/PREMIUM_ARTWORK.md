@@ -1,4 +1,4 @@
-# Premium character artwork (A3) — Bulbasaur
+# Premium character artwork (A3) — Bulbasaur and the Kanto starters
 
 A smooth, anti-aliased character drawn natively over the room, with its own
 animation library, replacing the pixel sprite for one species. Everything here is
@@ -8,8 +8,9 @@ animation library, replacing the pixel sprite for one species. Everything here i
 
 | In Git | Local only (ignored) |
 |---|---|
-| `premium.h` — TPK3 format, decoder, alpha blitter, transition director | `tools/sdcard/mons/q001.bin` — the Bulbasaur pack |
+| `premium.h` — TPK3 format, decoder, alpha blitter, transition director | `tools/sdcard/mons/q001.bin` … `q009.bin` — one pack per starter |
 | `tools/premium/pack_tpk3.py`, `svgrender.py` — generic packer and SVG renderer | `local-only/premium-bulbasaur/` — the vector rig, animation keyframes, renders and review media |
+| | `local-only/premium-kanto/` — the A3.2 creature kit, shared animation library and one module per species |
 | loader glue in `sdmon.cpp`, `TamaPoke.ino`, emulator stubs | |
 | `premium_test`, `premium_flow_test` | |
 
@@ -122,3 +123,43 @@ bulb over the shoulder to the berry.
 Firmware polish: the day-time name and status text have a dark edge so they read against the
 painted room; the bath's opaque foam blobs are replaced, when the premium character is on
 screen, by small see-through bubbles (the creature stays visible).
+
+## A3.2 — the Kanto starter families
+
+The approved A3.1 Bulbasaur (`2d88ac9`) is the production standard and is unchanged. The other eight
+starters are drawn to the same standard with a reusable kit instead of eight one-off rigs:
+
+- `local-only/premium-kanto/kit.py` — the A3.1 drawing vocabulary made generic: brush outlines, form
+  shading with reflected light, almond/round eyes with lids, mouths (smile, grin, roar...), blush,
+  claws, a loop-safe flickering flame, water jets, bubbles, drops, slashes, berries and floor shadows.
+- `animlib.py` — the 39-clip library (same clip ids as Bulbasaur) generated from per-species knobs:
+  quadruped or biped gait (planted feet, no skating), tempo, stride, hop height, resting and lying
+  poses, eating with a vine or with the hands, bath props, battle stance, attack and special keys,
+  victory. `animcore.py` samples keyframes and gives every clip a loop position so secondary motion
+  (flames, ears, fluffy tails, wings) loops seamlessly.
+- `biped.py` — the shared two-legged assembly for the fire and water families (limbs about their
+  joints, held berry/cup, tail, back and front layers, the lying-down pose, fire breath, impact).
+- One module per species: `ivysaur.py`, `venusaur.py`, `charmander.py`, `charmeleon.py`,
+  `charizard.py`, `squirtle.py`, `wartortle.py`, `blastoise.py`. `buildsp.py <species> master | grid |
+  pack | preview` renders, reviews and packs; `krecord.sh <dex...>` records the in-game review.
+
+Per-species direction, as built: Ivysaur — the bud opening on a short stalk among four broad leaves
+that sway with its breathing; Venusaur — a heavy low body, a large five-petal flower over draping
+fronds, slower tempo, Solar Beam; Charmander — round head and short snout, a tail flame that flares
+with mood and burns low and safely behind it when it sleeps, Scratch and Ember; Charmeleon — taller,
+crimson, the swept-back horn, a knowing smirk, Slash and Flamethrower; Charizard — folded wings and a
+grounded stance at home, wings half-raised in battle, an airborne Wing Attack, Flamethrower, a
+wings-wide victory and sleep with a wing folded over its back. (Water family: see STATUS.md.)
+
+Runtime changes (all in Git, no format change): the reserved TPK3 header field now carries each
+species' walk stride; the loader measures each pack's floor band from its home clips so every
+character stays inside the circle, off the side buttons and below the name/status text; evolution
+captures the old form's premium silhouette before its pack is released (one pack resident at a
+time), flashes between the two premium outlines, then loads the new form's pack and plays a short
+celebration; a director priming bug that could swallow that celebration was fixed.
+
+Rejected or reworked during review (recorded so they are not repeated): a frog-like first Charmander
+head (no muzzle, both eyes frontal) and slab limbs; a squashed "melting" lie-down transition; claw
+slashes on Squirtle's Tackle; sawtooth paddle ears and tail on Wartortle; a chimney-like single
+cannon and a floating head on Blastoise; a 3.44 MB Charizard pack whose victory wings reached into the
+header text (home scale reduced, a smaller home celebration, wings only fully spread in battle).

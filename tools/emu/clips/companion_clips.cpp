@@ -77,7 +77,8 @@ static void prepare() {
   emuSetCaptureTime(T);
   setup(); for (int i = 0; i < 4; i++) loop();
   if (pet.awaitingStarter()) pet.chooseStarter(1);
-  pet.dbgHatchAs(1, false);
+  // SPECIES=<dex> records another premium species (default Bulbasaur)
+  pet.dbgHatchAs(getenv("SPECIES") ? atoi(getenv("SPECIES")) : 1, false); pet.newMedal = 0;
   pet.ageMinutes = 7UL * MINUTES_PER_LEVEL; pet.relearnFromLevel();
   while (pet.hasLearnOffer()) pet.declineLearn();
   pet.ceremony = 0; pet.dbgSetSeen(13UL * 3600);     // midday: a consistent scene
@@ -190,6 +191,18 @@ static void sNight() {                               // the same idle in the nig
   for (int i = 0; i < 12 * 15; i++) { frame(); calm(); pet.dbgSetSeen(22UL * 3600); }
 }
 
+// The real evolve action: the flash with both forms, then the new form's first moments.
+void startEvolution();
+static void sEvolve() {
+  for (int i = 0; i < 15; i++) { frame(); calm(); }
+  pet.ageMinutes = (uint32_t)(DEX_TBL[pet.speciesId].evolveLevel + 2) * MINUTES_PER_LEVEL;
+  pet.careMistakes = 0; pet.newMedal = 0;
+  while (pet.hasLearnOffer()) pet.declineLearn();
+  mark(); startEvolution();
+  while (pet.evolving()) { pet.newMedal = 0; while (pet.hasLearnOffer()) pet.declineLearn(); frame(); }
+  for (int i = 0; i < 4 * 15; i++) { pet.newMedal = 0; while (pet.hasLearnOffer()) pet.declineLearn(); frame(); calm(); }
+}
+
 static void sBootAway() {
   for (int i = 0; i < 6 * 15; i++) {
     frame();
@@ -261,6 +274,7 @@ int main(int argc, char **argv) {
   else if (!strcmp(name, "walk")) sWalk();
   else if (!strcmp(name, "battle")) sBattle();
   else if (!strcmp(name, "night")) sNight();
+  else if (!strcmp(name, "evolve")) sEvolve();
   else { fprintf(stderr, "unknown scenario %s\n", name); return 2; }
   if (rec) fclose(out);
   else printf("%d %d\n", eventFrame, frameNo);

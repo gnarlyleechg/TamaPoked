@@ -284,14 +284,39 @@ int main() {
     CK(o.act == A_WALK && o.flip, "with no turn clip it simply faces the new way");
   }
 
-  // ------------------------------------------------------------ the real pack, if present
+  // ------------------------------------------------------------ species stride, floor band, outlines
   {
+    Bytes b = buildPack(sample()); b[10] = 0x2C; b[11] = 0x02;      // 556 tenths
+    Pack p;
+    CK(parseCopy(p, b) && p.walkPx > 55.59f && p.walkPx < 55.61f, "a species' walk stride is read from the header (tenths of a pixel)");
+    Bytes z = buildPack(sample());
+    Pack q;
+    CK(parseCopy(q, z) && q.walkPx == WALK_PX_PER_LOOP, "a pack that leaves it 0 keeps the default (Bulbasaur) stride");
+    CK(q.floorLo < q.floorHi && q.floorLo > 0 && q.floorHi < 466, "a small character low on the floor gets a wide floor band inside the panel");
+    Mask m;
+    CK(q.silhouette(A_IDLE, 0, m, okAlloc) && m.w == 4 && m.h == 2 && m.a[0] == 0 && m.a[1] == 255, "a frame's outline can be copied out of the pack");
+    q.unload();
+    CK(m.valid() && m.a[1] == 255, "and outlives the pack it came from (the evolution flash)");
+    uint16_t fb[16] = { 0 };
+    blitShape(fb, 4, 4, m.a, nullptr, 4, 2, 0, 0, false, 0xF800);
+    CK(fb[1] == 0xF800 && fb[0] == 0, "it draws as a flat shape");
+    m.release();
+    Mask n; Pack r;
+    CK(parseCopy(r, z) && !r.silhouette(A_IDLE, 0, n, noAlloc) && !n.valid(), "no memory for the outline: refused cleanly");
+  }
+
+  // ------------------------------------------------------------ the real packs, where present
+  // (restricted art, local only: each Kanto starter pack that is installed gets the same checks)
+  static const char *const NAMES[10] = { "", "Bulbasaur", "Ivysaur", "Venusaur", "Charmander", "Charmeleon",
+                                         "Charizard", "Squirtle", "Wartortle", "Blastoise" };
+  for (int dex = 1; dex <= 9; dex++) {
     char path[512];
-    snprintf(path, sizeof path, "%s/q001.bin", SPRITE_DIR);
+    snprintf(path, sizeof path, "%s/q%03d.bin", SPRITE_DIR, dex);
     FILE *f = fopen(path, "rb");
     if (!f) {
-      printf("SKIP  no local premium Bulbasaur pack (%s): real-pack checks did not run\n", path);
+      printf("SKIP  no local premium %s pack (%s): real-pack checks did not run\n", NAMES[dex], path);
     } else {
+      printf("      --- %s (#%d)\n", NAMES[dex], dex);
       fseek(f, 0, SEEK_END); const long n = ftell(f); fseek(f, 0, SEEK_SET);
       Bytes raw(n);
       CK(fread(raw.data(), 1, n, f) == (size_t)n, "(setup) read the real pack");
@@ -300,7 +325,7 @@ int main() {
       const clock_t c0 = clock();
       const bool ok = parseCopy(p, raw);
       const double loadMs = 1000.0 * (clock() - c0) / CLOCKS_PER_SEC;
-      CK(ok && p.dex == 1, "the real Bulbasaur pack validates (every image decoded once)");
+      CK(ok && p.dex == dex, "the real pack validates for its own species (every image decoded once)");
       int clips = 0, frames = 0, images = 0; uint32_t worst = 0, longest = 0;
       for (int a = 0; a < A_COUNT; a++) if (p.has(a)) {
         clips++; frames += p.acts[a].frames; images += p.acts[a].images;
@@ -309,6 +334,8 @@ int main() {
       }
       printf("      %ld bytes, %d clips, %d frames, %d distinct images, decode buffer %u bytes, host load+validate %.1f ms\n",
              n, clips, frames, images, p.bufCap, loadMs);
+      printf("      walk %.1f px/loop, floor band x %d..%d, top row %d\n", p.walkPx, p.floorLo, p.floorHi, p.topY);
+      CK(p.floorLo <= p.floorHi && p.topY > 108, "it stands clear of the bezel, the buttons and the name/status text");
       CK(clips >= 39, "every clip of the library is present");
       const uint8_t needed[] = { A_IDLE, A_WALK, A_SLEEP, A_EAT, A_HURT, A_ATTACK, A_POSE, A_HOP, A_NOD, A_BREATH, A_SIT,
                                  A_GREET, A_PETTED, A_NUZZLE, A_SETTLE, A_WAKE, A_TURN, A_READY, A_SPECIAL, A_SHAKE_DRY };

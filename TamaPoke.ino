@@ -70,6 +70,9 @@ PmdMon evoPmd;      // forma anterior, solo durante el parpadeo de evolucion
 // clips when present. pmd stays loaded: the companion decides in PMD terms.
 premium::Pack prem;
 premium::Director premDir;
+premium::Mask premEvoSil;      // the previous form's outline, kept only for the evolution flash
+bool premEvoCelebrate = false;  // set while evolving: celebrate once the new form appears
+static void *premMaskAlloc(size_t n) { return ps_malloc(n); }
 int16_t monFor = -2;
 bool monShinyFor = false;
 
@@ -823,6 +826,11 @@ void ensureMon() {
   monShinyFor = pet.shiny;
   mon.unload();
   pmd.unload();
+  // Evolving: keep the old form's outline for the flash before its pack goes,
+  // so only one premium pack is ever resident.
+  premEvoSil.release();
+  if (pet.evolving() && prem.loaded && prem.dex != pet.speciesId)
+    prem.silhouette(premium::A_IDLE, 0, premEvoSil, premMaskAlloc);
   prem.unload();
   premDir = premium::Director();
   beh = {};
@@ -2129,7 +2137,7 @@ void onTap(int16_t x, int16_t y) {
     bool b1 = inX && y >= c1t && y <= c1b;   // accion
     bool b2 = inX && y >= c2t && y <= c2b;   // mantener / quedaros
     if (choiceKind == 1) {                 // evolucion
-      if (b1) { int16_t old = pet.speciesId; pet.evolve(); evoPmd.load(old, pet.shiny); }
+      if (b1) startEvolution();
       else if (b2) pet.declineEvolve();
     } else if (choiceKind == 3) {          // retirada a peticion
       if (b1) pet.startRetire();
@@ -7268,6 +7276,14 @@ void drawFarewellButton() {
 }
 
 
+// The "evolve" answer: the pet changes species now and the old form is kept for
+// the flash (ensureMon swaps the sprite packs on the next loop).
+void startEvolution() {
+  const int16_t old = pet.speciesId;
+  pet.evolve();
+  if (pet.speciesId != old) { evoPmd.load(old, pet.shiny); premEvoCelebrate = true; }
+}
+
 // animacion epica de evolucion: halo radial + rayos giratorios + parpadeo del
 // sprite acelerando + chispas que salen disparadas + fogonazo final
 void drawEvolveFX(uint32_t now) {
@@ -7290,8 +7306,22 @@ void drawEvolveFX(uint32_t now) {
   // parpadeo entre la forma ANTERIOR y la NUEVA (siluetas), acelerando; al
   // final (t>0.9) se queda fija en la nueva para el fogonazo de revelado
   int period = 60 + (int)(220 * (1.0f - t));
-  bool showOld = t < 0.9f && evoPmd.loaded && ((now / period) % 2) == 0;
-  if (showOld) drawPmdActM(evoPmd, PMD_IDLE, cx, PET_GROUND, 0, true, true, 5);
+  const bool oldPhase = t < 0.9f && ((now / period) % 2) == 0;
+  bool showOld = oldPhase && evoPmd.loaded;
+  if (prem.loaded) {
+    // smooth outlines: the new form from its resident pack, the old one from
+    // the outline captured before its pack was released
+    uint16_t *fb = gfx->getFramebuffer();
+    if (oldPhase && premEvoSil.valid()) {
+      premium::blitShape(fb, LCD_WIDTH, LCD_HEIGHT, premEvoSil.a, nullptr, premEvoSil.w, premEvoSil.h,
+                         cx - premEvoSil.ax, PET_GROUND - premEvoSil.ay, false, INK_K);
+    } else if (showOld) {
+      drawPmdActM(evoPmd, PMD_IDLE, cx, PET_GROUND, 0, true, true, 5);
+    } else if (const uint8_t *img = prem.image(premium::A_IDLE, 0)) {
+      const premium::ActInfo &a = prem.acts[premium::A_IDLE];
+      premium::blitShape(fb, LCD_WIDTH, LCD_HEIGHT, img, prem.alpha, a.w, a.h, cx - a.ax, PET_GROUND - a.ay, false, INK_K);
+    }
+  } else if (showOld) drawPmdActM(evoPmd, PMD_IDLE, cx, PET_GROUND, 0, true, true, 5);
   else drawPmdAct(PMD_IDLE, cx, PET_GROUND, 0, true, true, 5);
   // chispas que salen disparadas
   for (int i = 0; i < 10; i++) {
@@ -7688,9 +7718,11 @@ void drawPetPremium(uint32_t now, PetMood mood, bool calm, uint8_t need, uint8_t
   const premium::Out o = premDir.update(prem, in);
   // The character is wider than the PMD sprite: the companion's floor range
   // (150..325) maps proportionally onto 168..298, clear of the side buttons.
-  int px = 168 + (int)lroundf((beh.x - 150.0f) * (298 - 168) / (325 - 150));
-  if (px < 168) px = 168;
-  if (px > 298) px = 298;
+  // The companion's floor range (150..325) maps onto the band where this
+  // character fits clear of the bezel and the side buttons (measured at load).
+  int px = prem.floorLo + (int)lroundf((beh.x - 150.0f) * (prem.floorHi - prem.floorLo) / (325 - 150));
+  if (px < prem.floorLo) px = prem.floorLo;
+  if (px > prem.floorHi) px = prem.floorHi;
   prem.setNight(gNight);
   if (!premDraw(o.act, o.t, o.loop, o.flip, px, PET_GROUND)) return;
 #ifndef ARDUINO
@@ -7708,6 +7740,11 @@ void drawPetPMD() {
     return;
   }
   if (evoPmd.loaded) evoPmd.unload();  // termino la evolucion: libera la forma anterior
+  if (premEvoCelebrate) {               // the new form greets its first moment with a little celebration
+    premEvoCelebrate = false;
+    premEvoSil.release();
+    companionOffer(companion::RX_CELEBRATE);
+  }
 
   const PetMood mood = pet.mood();
   // HAPPY and SAD share one calm body-language path: "sad" is no longer a
@@ -7765,7 +7802,8 @@ void drawPetPMD() {
           float step;
           if (prem.loaded && prem.has(premium::A_WALK))
             step = premDir.holding() ? 0.0f
-                 : premium::WALK_PX_PER_LOOP / premium::FLOOR_PX_PER_BEH * delta / prem.totalMs(premium::A_WALK);
+                 : prem.walkPx / (prem.floorHi > prem.floorLo ? (prem.floorHi - prem.floorLo) / 175.0f : 1.0f) * delta /
+                   prem.totalMs(premium::A_WALK);
           else
             step = 44.0f * delta / pmdActTotalMs(pmd.acts[walk]);
           if (step < fabsf(distance)) {

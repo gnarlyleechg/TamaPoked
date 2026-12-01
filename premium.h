@@ -5,7 +5,7 @@
 //
 // File layout, little-endian:
 //   0  "TPK3"   4 u8 version(1)   5 u8 nActs   6 u16 palCount   8 u16 dex
-//   10 u16 reserved   12 u32 FNV-1a of bytes [16, size)
+//   10 u16 walk stride (screen px per walk loop, tenths; 0 = default)   12 u32 FNV-1a of bytes [16, size)
 //   16 palette: palCount x { u16 rgb565, u8 alpha }   (index 0 must be clear)
 //   then nActs x 16-byte act records:
 //      u8 id, u8 flags(bit0 loop), u8 nFrames, u8 nImages, u16 w, u16 h,
@@ -123,6 +123,30 @@ struct ActInfo {
 
 typedef void *(*AllocFn)(size_t);
 
+// Where a character may stand on the home screen: the round panel, the two
+// side buttons and the floor line. Packs are measured against this at load.
+struct Layout {
+  int16_t ground = 304, cx = 233, cy = 233, r = 231;
+  int16_t btnTop = 212, btnBot = 268, btnL = 74, btnR = 392;
+};
+static const Layout HOME_LAYOUT;
+
+// Battle-only clips are drawn in the arena, not on the home floor.
+static inline bool homeAct(uint8_t a) {
+  return a != A_READY && a != A_ATTACK && a != A_SPECIAL && a != A_HURT && a != A_VICTORY && a != A_DEFEAT;
+}
+
+// A frame's coverage (alpha per pixel) copied out of a pack, so a shape can
+// outlive the pack it came from (the evolution flash shows the old form while
+// only the new form's pack is resident).
+struct Mask {
+  uint8_t *a = nullptr;
+  uint16_t w = 0, h = 0;
+  int16_t ax = 0, ay = 0;
+  void release() { free(a); a = nullptr; w = h = 0; }
+  bool valid() const { return a && w && h; }
+};
+
 struct Pack {
   bool loaded = false;
   int16_t dex = 0;
@@ -138,6 +162,13 @@ struct Pack {
   uint32_t bufCap = 0;
   int16_t curAct = -1, curImg = -1;
   uint32_t decodeCount = 0;  // images decoded since load (tests, profiling)
+  // Measured at load. walkPx: floor the walk clip covers per loop (header bytes
+  // 10-11, tenths of a pixel; 0 in older packs = the Bulbasaur stride). floorLo..
+  // floorHi: anchor positions where every visible pixel of every home clip, in
+  // either facing, stays inside the panel and off the side buttons. topY: the
+  // highest visible row on the home screen.
+  float walkPx = WALK_PX_PER_LOOP;
+  int16_t floorLo = 168, floorHi = 298, topY = 466;
 
   bool has(uint8_t a) const { return loaded && a < A_COUNT && acts[a].frames > 0; }
 
@@ -201,18 +232,48 @@ struct Pack {
     buf = (uint8_t *)alloc(maxPix);
     if (!buf) { unload(); return false; }
     bufCap = maxPix;
-    // decode everything once: the only way to know every stream is sound
+    // decode everything once: the only way to know every stream is sound. The
+    // home clips are measured on the way through (see floorLo/floorHi).
+    const Layout &L = HOME_LAYOUT;
+    float lo = -1e9f, hi = 1e9f;
+    int16_t top = 466;
     for (uint8_t id = 0; id < A_COUNT; id++) {
       ActInfo &a = acts[id];
       if (!a.frames) continue;
+      const bool measure = homeAct(id);
       for (uint8_t i = 0; i < a.images; i++) {
         bool key = false;
         const uint32_t o0 = rd32(a.imgTab + i * 4u), o1 = rd32(a.imgTab + (i + 1) * 4u);
         if (!decodeImage(a.imgData + o0, a.imgData + o1, buf, (uint32_t)a.w * a.h, a.w, &key) || (i == 0 && !key)) {
           unload(); return false;
         }
+        if (!measure) continue;
+        for (uint16_t y = 0; y < a.h; y++) {
+          const uint8_t *row = buf + (uint32_t)y * a.w;
+          int16_t x0 = -1, x1 = -1;
+          for (uint16_t x = 0; x < a.w; x++)
+            if (row[x] && alpha[row[x]] >= 60) { if (x0 < 0) x0 = x; x1 = x; }
+          if (x0 < 0) continue;
+          const int16_t sy = L.ground - a.ay + y;
+          if (sy < top) top = sy;
+          const float e = (float)((a.ax - x0) > (x1 - a.ax) ? (a.ax - x0) : (x1 - a.ax));   // either facing
+          const float dy = (float)(sy - L.cy);
+          if (dy * dy >= (float)L.r * L.r) { lo = 1e9f; hi = -1e9f; continue; }
+          const float c = sqrtf((float)L.r * L.r - dy * dy);
+          if (L.cx - c + e > lo) lo = L.cx - c + e;
+          if (L.cx + c - e < hi) hi = L.cx + c - e;
+          if (sy >= L.btnTop && sy <= L.btnBot) {
+            if (L.btnL + e > lo) lo = L.btnL + e;
+            if (L.btnR - e < hi) hi = L.btnR - e;
+          }
+        }
       }
     }
+    if (lo > hi) { floorLo = floorHi = L.cx; }           // too big to roam: it stays centred
+    else { floorLo = (int16_t)ceilf(lo); floorHi = (int16_t)floorf(hi); }
+    topY = top;
+    const uint16_t wp = rd16(b + 10);
+    walkPx = wp ? wp / 10.0f : WALK_PX_PER_LOOP;
     curAct = curImg = -1;
     for (uint16_t i = 0; i < 256; i++) shown[i] = pal[i];
     night = false;
@@ -261,6 +322,19 @@ struct Pack {
     return buf;
   }
 
+  // Copies the coverage of (act, frame) into m (alpha per pixel).
+  bool silhouette(uint8_t act, uint8_t frame, Mask &m, AllocFn alloc) {
+    m.release();
+    const uint8_t *img = image(act, frame);
+    if (!img) return false;
+    const ActInfo &a = acts[act];
+    m.a = (uint8_t *)alloc((uint32_t)a.w * a.h);
+    if (!m.a) return false;
+    for (uint32_t i = 0; i < (uint32_t)a.w * a.h; i++) m.a[i] = alpha[img[i]];
+    m.w = a.w; m.h = a.h; m.ax = a.ax; m.ay = a.ay;
+    return true;
+  }
+
   void setNight(bool on) {
     if (on == night) return;
     night = on;
@@ -306,6 +380,25 @@ static inline uint32_t blit(uint16_t *fb, int fbw, int fbh, const uint8_t *img, 
     }
   }
   return wrote;
+}
+
+// A flat-coloured shape with soft edges: an index image through the pack's
+// alpha (silhouette of the resident form), or a Mask (a captured form).
+static inline void blitShape(uint16_t *fb, int fbw, int fbh, const uint8_t *img, const uint8_t *alphaOf, int w, int h,
+                             int x0, int y0, bool flip, uint16_t color) {
+  for (int y = 0; y < h; y++) {
+    const int sy = y0 + y;
+    if (sy < 0 || sy >= fbh) continue;
+    for (int x = 0; x < w; x++) {
+      uint8_t a = img[(uint32_t)y * w + x];
+      if (alphaOf) a = alphaOf[a];
+      if (!a) continue;
+      const int sx = flip ? x0 + (w - 1 - x) : x0 + x;
+      if (sx < 0 || sx >= fbw) continue;
+      uint16_t &d = fb[(uint32_t)sy * fbw + sx];
+      d = a >= 250 ? color : blend565(d, color, a);
+    }
+  }
 }
 
 // ---------------------------------------------------------------- behaviour
@@ -379,7 +472,9 @@ struct Director {
 
   Out update(const Pack &p, const In &in) {
     const uint32_t now = in.now;
-    if (!primed) { primed = true; prevBase = in.base; baseT0 = now; shotKey = in.shotKey; }
+    // A fresh director (after a species change) starts in the current state but
+    // still plays a request that is live right now (e.g. the post-evolution celebration).
+    if (!primed) { primed = true; prevBase = in.base; baseT0 = now; }
     if (in.base != prevBase) {
       const uint8_t was = prevBase;
       prevBase = in.base; baseT0 = now;
