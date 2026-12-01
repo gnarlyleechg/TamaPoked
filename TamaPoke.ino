@@ -47,6 +47,8 @@
 #include "touchcal.h"
 #include "paint_game.h"
 #include "premium.h"
+#include "explore.h"
+#include "noart.h"   // speciesHasArt(): exploration only meets species it can draw
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
@@ -238,7 +240,7 @@ bool sackNewHi = false;
 // is informational and does not respond to a tap.
 bool trainOpen = false;
 bool actOpen = false;         // activities: fishing and treasure (menu row)
-uint8_t actState = 0;         // 0 menu, 1 fishing, 2 treasure
+uint8_t actState = 0;         // 0 menu, 1 fishing, 2 treasure, 3 penalty, 4 explore
 uint8_t fishPhase = 0;        // 0 idle, 1 waiting for a bite, 2 BITE, 3 caught, 4 too early / got away
 uint32_t fishAt = 0, fishBiteAt = 0;
 uint8_t treasurePick = 9;     // 9 = nothing opened yet
@@ -6101,7 +6103,9 @@ static void actPay(uint8_t want) {
   else snprintf(actMsg, sizeof(actMsg), "nothing this time");
 }
 
+static void exploreStep(uint32_t now);
 void actStep(uint32_t now) {
+  if (actOpen && actState == 4) { exploreStep(now); return; }
   if (!actOpen || actState != 1) return;
   if (fishPhase == 1 && now >= fishBiteAt) { fishPhase = 2; fishAt = now; sfxPlay(SFX_STATUS); }
   else if (fishPhase == 2 && now - fishAt > 1000) { fishPhase = 4; snprintf(actMsg, sizeof(actMsg), "it got away..."); sfxPlay(SFX_SAD); }
@@ -6276,7 +6280,278 @@ static void drawPenaltyScene() {
   }
 }
 
+// ---- exploration (activities row 1): a short trip through one of the biomes ----
+// Decisions live in explore.h; this is the scene, the companion's little walk
+// and reactions, and the taps. Rewards use what already exists: coins within
+// the daily cap, the battle bag, berries, joy and bond.
+explore::Trip expTrip;
+uint8_t expPhase = 0;                 // 0 choose where, 1 on the trip, 2 a wild Pokemon is here
+uint8_t expDest[3] = { 0, 1, 2 };
+uint32_t expTrips = 0;
+uint32_t expAt = 0;                   // start of the current walk / reaction
+int16_t expX = 110, expFromX = 110, expToX = 110;
+int8_t expSpot = -1;                  // the spot being walked to / just revealed
+bool expWalking = false;
+uint8_t expReact = premium::A_IDLE;   // the premium clip of the current reaction
+int16_t expWildDex = -1;
+PmdMon expWild;
+char expMsg[40] = "";
+static const int16_t EXP_SX[explore::SPOTS] = { 228, 310, 390 };
+static const int EXP_GROUND = 246;
+
+bool startWildBattleWith(int16_t dex) {
+  if (pet.isEgg() || pet.ceremony != CER_NONE || dex < 1 || dex > DEX_COUNT) return false;
+  int16_t level = (int16_t)pet.level() + (int16_t)random(6) - 3;
+  if (level < 1) level = 1;
+  if (level > 100) level = 100;
+  startBattle(dex, (uint8_t)level);
+  if (!battleOpen) return false;
+  btlRegion = gymRegion;
+  btlSay(T(S_WILD_APPEARED_FMT), btlFoe.name);
+  return true;
+}
+
+// a wild species that lives in this biome, can hatch and can be drawn on this card
+static int16_t exploreWildSpecies(uint8_t biome, uint32_t roll) {
+  uint16_t n = 0;
+  for (int16_t d = 1; d <= DEX_COUNT; d++)
+    if (DEX_TBL[d].biome == biome && DEX_TBL[d].rarity >= R_COMUN && DEX_TBL[d].rarity <= R_RARO &&
+        speciesHasArt(d) && regionAvailable(regionOfDex(d))) n++;
+  if (!n) return -1;
+  uint16_t k = (uint16_t)(roll % n);
+  for (int16_t d = 1; d <= DEX_COUNT; d++)
+    if (DEX_TBL[d].biome == biome && DEX_TBL[d].rarity >= R_COMUN && DEX_TBL[d].rarity <= R_RARO &&
+        speciesHasArt(d) && regionAvailable(regionOfDex(d)) && !k--) return d;
+  return -1;
+}
+
+static void exploreLeave() {
+  expWild.unload(); expWildDex = -1; expPhase = 0; expSpot = -1; expWalking = false; expMsg[0] = 0;
+}
+
+static void exploreBegin(uint8_t biome) {
+  expTrips++;
+  expTrip.begin(biome, explore::mix32(actDayNow() * 977u + expTrips * 131u + (uint32_t)millis()));
+  expPhase = 1; expX = expFromX = expToX = 110; expSpot = -1; expWalking = false;
+  expReact = premium::A_IDLE; expMsg[0] = 0;
+  if (!pet.isEgg()) snprintf(expMsg, sizeof(expMsg), "where should we look?");
+}
+
+static const char *const EXP_ITEM_NAME[BI_COUNT] = { "a POTION!", "a SUPER POTION!", "a FULL HEAL!" };
+
+// arrived at spot i: decide and pay what it holds
+static void exploreReveal(uint8_t i, uint32_t now) {
+  const uint8_t f = expTrip.visit(i);
+  const uint32_t r = expTrip.roll(i, 5);
+  expAt = now;
+  switch (f) {
+    case explore::F_BERRY:
+      if (pet.fullness < 95 && !pet.sleeping) { pet.feedBerry((uint8_t)(r % 4)); snprintf(expMsg, sizeof(expMsg), "berries! yum!"); }
+      else { pet.cheer(explore::BERRY_FULL_JOY, 0); snprintf(expMsg, sizeof(expMsg), "berries! (too full to eat)"); }
+      expReact = premium::A_EAT; sfxPlay(SFX_EAT); break;
+    case explore::F_COINS:
+      actPay(explore::coinsFor(r)); snprintf(expMsg, sizeof(expMsg), "%s", actMsg);
+      expReact = premium::A_HAPPY; sfxPlay(SFX_HEART); break;
+    case explore::F_ITEM: {
+      const uint8_t it = explore::itemFor(r);
+      if (pet.findBattleItem(it)) snprintf(expMsg, sizeof(expMsg), "found %s", EXP_ITEM_NAME[it]);
+      else { actPay(explore::coinsFor(r)); snprintf(expMsg, sizeof(expMsg), "%s", actMsg); }
+      expReact = premium::A_HAPPY; sfxPlay(SFX_MEDAL); break;
+    }
+    case explore::F_WILD: {
+      expWildDex = exploreWildSpecies(expTrip.biome, r);
+      if (expWildDex > 0 && expWild.load(expWildDex, false)) {
+        expPhase = 2; snprintf(expMsg, sizeof(expMsg), "a wild %s!", DEX_TBL[expWildDex].name);
+        expReact = premium::A_LOOK; sfxPlay(SFX_STATUS);
+      } else {                                         // nothing drawable lives here: a surprise instead
+        expWildDex = -1; pet.cheer(explore::SURPRISE_JOY, 0);
+        snprintf(expMsg, sizeof(expMsg), "%s", explore::surprise(expTrip.biome, r)); expReact = premium::A_LOOK; sfxPlay(SFX_HEART);
+      }
+      break;
+    }
+    case explore::F_RARE:
+      actPay(explore::RARE_COINS); pet.cheer(explore::RARE_JOY, 1);
+      snprintf(expMsg, sizeof(expMsg), "a shiny stone! %s", actMsg);
+      expReact = premium::A_POSE; sfxPlay(SFX_LEVEL); break;
+    default:
+      pet.cheer(explore::SURPRISE_JOY, 0);
+      snprintf(expMsg, sizeof(expMsg), "%s", explore::surprise(expTrip.biome, r));
+      expReact = premium::A_LOOK; sfxPlay(SFX_HEART); break;
+  }
+}
+
+static void exploreStep(uint32_t now) {
+  if (!expWalking) return;
+  const uint32_t d = now - expAt;
+  const uint32_t dur = 260 + (uint32_t)abs(expToX - expFromX) * 5;
+  if (d >= dur) { expX = expToX; expWalking = false; if (expSpot >= 0) exploreReveal((uint8_t)expSpot, now); }
+  else expX = (int16_t)(expFromX + (expToX - expFromX) * (int32_t)d / (int32_t)dur);
+}
+
+static void drawBackdropThumb(int x, int y, int w, int h, uint8_t biome, bool night) {   // 1x crop of a backdrop
+  const BattleBackdrop &bk = BATTLE_BACKDROPS[biome < 6 ? biome : 0];
+  uint16_t row[240];
+  const int sx0 = (ARENA_W - w) / 2, sy0 = (ARENA_H - h) / 2;
+  for (int r = 0; r < h; r++) {
+    for (int c = 0; c < w && c < 240; c++) row[c] = pgm_read_word(bk.palettes[night] + pgm_read_byte(bk.pixels + (sy0 + r) * ARENA_W + sx0 + c));
+    gfx->draw16bitRGBBitmap(x, y + r, row, w, 1);
+  }
+  gfx->drawRect(x, y, w, h, UI_INK);
+}
+
+static void drawExploreSpot(uint8_t kind, int x, int y, bool used, uint32_t now) {
+  const uint16_t dim = used ? 1 : 0;
+  if (kind == explore::SPOT_BUSH) {
+    const uint16_t g1 = dim ? C565(90, 120, 80) : C565(56, 150, 64), g2 = dim ? C565(110, 140, 100) : C565(92, 186, 84);
+    gfx->fillCircle(x - 16, y - 10, 16, g1); gfx->fillCircle(x + 14, y - 10, 15, g1); gfx->fillCircle(x, y - 22, 18, g2);
+    gfx->drawCircle(x, y - 22, 18, UI_INK);
+    if (!used) { gfx->fillCircle(x - 8, y - 20, 3, C565(220, 40, 60)); gfx->fillCircle(x + 9, y - 14, 3, C565(220, 40, 60)); }
+  } else if (kind == explore::SPOT_ROCK) {
+    gfx->fillRoundRect(x - 26, y - 26, 52, 28, 12, dim ? C565(130, 130, 130) : C565(150, 146, 140));
+    gfx->fillRoundRect(x - 18, y - 22, 22, 8, 4, C565(196, 192, 186));
+    gfx->drawRoundRect(x - 26, y - 26, 52, 28, 12, UI_INK);
+  } else {
+    const int s = used ? 6 : 10 + (int)((now / 180) % 4);
+    const uint16_t c = used ? C565(200, 190, 150) : C565(255, 230, 90);
+    gfx->fillTriangle(x, y - 16 - s, x - 4, y - 16, x + 4, y - 16, c); gfx->fillTriangle(x, y - 16 + s, x - 4, y - 16, x + 4, y - 16, c);
+    gfx->fillTriangle(x - s, y - 16, x, y - 20, x, y - 12, c); gfx->fillTriangle(x + s, y - 16, x, y - 20, x, y - 12, c);
+    if (!used) gfx->fillCircle(x + 14, y - 30, 2, UI_WHITE);
+  }
+}
+
+static void drawExploreFound(uint8_t f, int x, int y) {
+  gfx->fillCircle(x, y, 13, UI_WHITE); gfx->drawCircle(x, y, 13, UI_INK);
+  switch (f) {
+    case explore::F_BERRY: gfx->fillCircle(x, y + 1, 7, C565(210, 40, 60)); gfx->fillCircle(x - 2, y - 7, 3, C565(80, 160, 70)); break;
+    case explore::F_COINS: case explore::F_RARE:
+      gfx->fillCircle(x, y, 8, f == explore::F_RARE ? C565(120, 200, 255) : 0xFEA0); gfx->drawCircle(x, y, 8, 0xC480); break;
+    case explore::F_ITEM: gfx->fillRoundRect(x - 5, y - 8, 10, 16, 4, C565(150, 80, 200)); break;
+    case explore::F_WILD: gfx->setTextSize(2); gfx->setTextColor(UI_INK); gfx->setCursor(x - 5, y - 7); gfx->print("!"); break;
+    default: gfx->fillTriangle(x, y - 9, x - 8, y + 6, x + 8, y + 6, 0xFEA0); break;
+  }
+}
+
+static void renderExplore() {
+  const uint32_t now = millis();
+  const int hour = sceneHour();
+  const bool night = hour < 6 || hour >= 20;
+  char b[48];
+  if (expPhase == 0) {                                    // where to today?
+    gfx->setTextColor(UI_INK); gfx->setTextSize(2);
+    gfx->setCursor(CX - 42, 52); gfx->print("EXPLORE");
+    gfx->setTextSize(1);
+    gfx->setCursor(CX - 48, 76); gfx->print("where to today?");
+    const int8_t home = (!pet.isEgg() && pet.speciesId > 0) ? (int8_t)DEX_TBL[pet.speciesId].biome : -1;
+    explore::destinations(actDayNow(), home, expDest);
+    for (int i = 0; i < 3; i++) {
+      const int y = 96 + i * 82;
+      gfx->fillRoundRect(CX - 168, y, 336, 72, 14, UI_WHITE);
+      gfx->drawRoundRect(CX - 168, y, 336, 72, 14, UI_INK);
+      drawBackdropThumb(CX - 160, y + 8, 150, 56, expDest[i], night);
+      gfx->setTextSize(2); gfx->setTextColor(UI_INK);
+      gfx->setCursor(CX + 4, y + 20); gfx->print(explore::biomeName(expDest[i]));
+      if (expDest[i] == home) { gfx->setTextSize(1); gfx->setCursor(CX + 4, y + 44); gfx->print("its favourite place!"); }
+    }
+    chessButton(CX - 50, 352, 100, 40, "BACK", UI_TRACK);
+    gfx->flush();
+    return;
+  }
+  const BattleBackdrop &bk = BATTLE_BACKDROPS[expTrip.biome < 6 ? expTrip.biome : 0];
+  drawIndexedBackdrop(0, 0, ARENA_W, ARENA_H, bk.pixels, bk.palettes[night]);
+  gfx->fillRoundRect(CX - 70, 34, 140, 26, 10, UI_WHITE); gfx->drawRoundRect(CX - 70, 34, 140, 26, 10, UI_INK);
+  gfx->setTextColor(UI_INK); gfx->setTextSize(2);
+  gfx->setCursor(CX - (int)strlen(explore::biomeName(expTrip.biome)) * 6, 40); gfx->print(explore::biomeName(expTrip.biome));
+  for (uint8_t i = 0; i < explore::SPOTS; i++) {
+    const bool used = expTrip.found[i] != 0xFF;
+    drawExploreSpot(expTrip.spot[i], EXP_SX[i], EXP_GROUND, used, now);
+    if (used && !(expPhase == 2 && expSpot == (int8_t)i)) drawExploreFound(expTrip.found[i], EXP_SX[i], EXP_GROUND - 62);
+  }
+  if (expPhase == 2 && expWild.loaded && expSpot >= 0)   // the wild Pokemon stands by its spot
+    drawPmdActM(expWild, PMD_IDLE, EXP_SX[expSpot] + 20, EXP_GROUND + 4, now, true, false, 2);
+  // the companion: premium art when it has some, the PMD sprite otherwise
+  if (!pet.isEgg()) {
+    const bool right = expToX >= expFromX;
+    if (prem.loaded) {
+      uint8_t act = premium::A_IDLE; uint32_t t = now; bool loop = true;
+      if (expWalking) act = premium::A_WALK;
+      else if (expSpot >= 0 && now - expAt < 2400) { act = expReact; t = now - expAt; loop = act == premium::A_EAT; }
+      premDraw(act, t, loop, right, expX, EXP_GROUND + 6);
+    } else if (pmd.loaded) {
+      const uint8_t a = expWalking ? (right ? PMD_WALKR : PMD_WALKL) : (expSpot >= 0 && now - expAt < 1500 ? PMD_POSE : PMD_IDLE);
+      drawPmdAct(a, expX, EXP_GROUND + 6, now, true, false, 2);
+    }
+  }
+  // the lower panel: three trip pips, the line, the choices
+  gfx->fillRect(0, 254, 466, 212, UI_BG_DAY);
+  for (uint8_t i = 0; i < explore::SPOTS; i++) {
+    const bool used = expTrip.found[i] != 0xFF;
+    gfx->fillCircle(CX - 24 + i * 24, 270, 7, used ? UI_BAR_OK : UI_TRACK); gfx->drawCircle(CX - 24 + i * 24, 270, 7, UI_INK);
+  }
+  gfx->setTextColor(UI_INK); gfx->setTextSize(2);
+  gfx->setCursor(CX - (int)strlen(expMsg) * 6, 290); gfx->print(expMsg);
+  if (expPhase == 2) {
+    chessButton(CX - 150, 320, 140, 48, "BATTLE!", UI_BAR_BAD);
+    chessButton(CX + 10, 320, 140, 48, "SAY HI", UI_BAR_OK);
+  } else if (expTrip.done() && !expWalking) {
+    chessButton(CX - 110, 322, 220, 44, "ANOTHER TRIP", UI_BAR_WARN);
+  } else if (!expWalking && expSpot < 0) {
+    gfx->setTextSize(1);
+    snprintf(b, sizeof(b), "tap a bush, a rock or a sparkle");
+    gfx->setCursor(CX - (int)strlen(b) * 3, 326); gfx->print(b);
+  }
+  chessButton(CX - 50, 386, 100, 38, "BACK", UI_TRACK);
+  gfx->flush();
+}
+
+void exploreTap(int16_t x, int16_t y) {
+  const uint32_t now = millis();
+  if (expPhase == 0) {
+    for (int i = 0; i < 3; i++) {
+      const int yy = 96 + i * 82;
+      if (x >= CX - 168 && x <= CX + 168 && y >= yy && y <= yy + 72) { exploreBegin(expDest[i]); sfxPlay(SFX_TAP); return; }
+    }
+    if (x >= CX - 60 && x <= CX + 60 && y >= 346 && y <= 398) { sfxPlay(SFX_TAP); exploreLeave(); actState = 0; }
+    return;
+  }
+  if (expPhase == 2) {
+    if (y >= 314 && y <= 374 && x < CX && expWildDex > 0) {          // battle it
+      const int16_t d = expWildDex;
+      expWild.unload(); expWildDex = -1; expPhase = 1;
+      snprintf(expMsg, sizeof(expMsg), "what a battle!");
+      if (!startWildBattleWith(d)) { snprintf(expMsg, sizeof(expMsg), "it ran off!"); sfxPlay(SFX_DENY); }
+      return;
+    }
+    if (y >= 314 && y <= 374 && x >= CX) {                            // greet it
+      snprintf(expMsg, sizeof(expMsg), "%s waved back!", expWildDex > 0 ? DEX_TBL[expWildDex].name : "it");
+      pet.cheer(explore::GREET_JOY, explore::GREET_BOND);
+      expWild.unload(); expWildDex = -1; expPhase = 1; expAt = now; expReact = premium::A_HAPPY; sfxPlay(SFX_HEART);
+      return;
+    }
+    return;
+  }
+  if (expWalking) return;
+  if (expTrip.done() && x >= CX - 115 && x <= CX + 115 && y >= 318 && y <= 370) {   // another trip
+    exploreLeave(); sfxPlay(SFX_TAP); return;
+  }
+  for (uint8_t i = 0; i < explore::SPOTS; i++) {
+    if (expTrip.found[i] != 0xFF) continue;
+    if (x >= EXP_SX[i] - 36 && x <= EXP_SX[i] + 36 && y >= EXP_GROUND - 70 && y <= EXP_GROUND + 14) {
+      expSpot = (int8_t)i; expFromX = expX; expToX = (int16_t)(EXP_SX[i] - 62); expAt = now; expWalking = true;
+      snprintf(expMsg, sizeof(expMsg), "%s %s", pet.isEgg() ? "it" : DEX_TBL[pet.speciesId].name,
+               explore::approach(companion::archetypeFor(pet.speciesId)));
+      sfxPlay(SFX_TAP);
+      return;
+    }
+  }
+}
+
 void renderAct() {
+  if (actState == 4) {
+    gfx->fillScreen(RGB565_BLACK);
+    gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
+    renderExplore();
+    return;
+  }
   gfx->fillScreen(RGB565_BLACK);
   gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
   gfx->setTextColor(UI_INK);
@@ -6290,9 +6565,10 @@ void renderAct() {
     gfx->setTextSize(1);
     gfx->setCursor(CX - (int)strlen(b) * 3, 88);
     gfx->print(b);
-    chessButton(CX - 90, 120, 180, 56, "FISHING", UI_BAR_OK);
-    chessButton(CX - 90, 190, 180, 56, "TREASURE", UI_BAR_WARN);
-    chessButton(CX - 90, 260, 180, 56, "PENALTY", UI_BAR_BAD);
+    chessButton(CX - 100, 104, 200, 50, "EXPLORE", C565(120, 170, 230));
+    chessButton(CX - 90, 162, 180, 50, "FISHING", UI_BAR_OK);
+    chessButton(CX - 90, 220, 180, 50, "TREASURE", UI_BAR_WARN);
+    chessButton(CX - 90, 278, 180, 50, "PENALTY", UI_BAR_BAD);
     chessButton(CX - 50, 340, 100, 44, "BACK", UI_TRACK);
     gfx->flush();
     return;
@@ -6369,9 +6645,17 @@ void renderAct() {
 void actTap(int16_t x, int16_t y) {
   if (actState == 0) {
     if (x >= CX - 60 && x <= CX + 60 && y >= 334 && y <= 390) { sfxPlay(SFX_TAP); actOpen = false; return; }
-    if (x >= CX - 90 && x <= CX + 90 && y >= 260 && y <= 316) { actState = 3; penShots = 0; penGoals = 0; penPhase = 0; actMsg[0] = 0; sfxPlay(SFX_TAP); return; }
-    if (x >= CX - 90 && x <= CX + 90 && y >= 120 && y <= 176) { actState = 1; fishPhase = 0; actMsg[0] = 0; sfxPlay(SFX_TAP); return; }
-    if (x >= CX - 90 && x <= CX + 90 && y >= 190 && y <= 246) { actState = 2; treasurePick = 9; actMsg[0] = 0; sfxPlay(SFX_TAP); return; }
+    if (x >= CX - 100 && x <= CX + 100 && y >= 104 && y <= 154) { actState = 4; exploreLeave(); sfxPlay(SFX_TAP); return; }
+    if (x >= CX - 90 && x <= CX + 90 && y >= 278 && y <= 328) { actState = 3; penShots = 0; penGoals = 0; penPhase = 0; actMsg[0] = 0; sfxPlay(SFX_TAP); return; }
+    if (x >= CX - 90 && x <= CX + 90 && y >= 162 && y <= 212) { actState = 1; fishPhase = 0; actMsg[0] = 0; sfxPlay(SFX_TAP); return; }
+    if (x >= CX - 90 && x <= CX + 90 && y >= 220 && y <= 270) { actState = 2; treasurePick = 9; actMsg[0] = 0; sfxPlay(SFX_TAP); return; }
+    return;
+  }
+  if (actState == 4) {
+    if (x >= CX - 60 && x <= CX + 60 && y >= 380 && y <= 428 && expPhase != 0) {   // BACK from a trip: to the activity list
+      sfxPlay(SFX_TAP); exploreLeave(); actState = 0; return;
+    }
+    exploreTap(x, y);
     return;
   }
   if (x >= CX - 60 && x <= CX + 60 && y >= 372 && y <= 428) {       // BACK to the activity list

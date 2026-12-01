@@ -76,7 +76,7 @@ int main() {
   // --- fishing
   closeAll(); actOpen = true; actState = 0; renderOk("activities list");
   pet.coins = 0; pet.actToday = 0;
-  onTap(233, 148); CK(actState == 1, "FISHING opens"); renderOk("fishing");
+  onTap(233, 187); CK(actState == 1, "FISHING opens"); renderOk("fishing");
   renderOk("fishing idle");
   onTap(233, 250); CK(fishPhase == 1, "tap casts the line"); renderOk("fishing waiting");
   onTap(233, 250); CK(fishPhase == 4, "tapping before a bite loses the fish");
@@ -89,13 +89,13 @@ int main() {
   // --- treasure
   onTap(233, 400); CK(actState == 0, "BACK returns to the activities list");
   uint32_t c0 = pet.coins;
-  onTap(233, 217); CK(actState == 2, "TREASURE opens"); renderOk("treasure");
+  onTap(233, 245); CK(actState == 2, "TREASURE opens"); renderOk("treasure");
   onTap(116, 200); CK(treasurePick == 0, "tapping a chest opens it");
   CK(pet.coins == c0 + treasureLoot[0] || pet.actToday >= 60, "the chest pays exactly what it shows"); renderOk("treasure (opened)");
 
   // --- penalty
   onTap(233, 400); pet.coins = 0; pet.actToday = 0;
-  onTap(233, 288); CK(actState == 3, "PENALTY opens"); renderOk("penalty");
+  onTap(233, 303); CK(actState == 3, "PENALTY opens"); renderOk("penalty");
   for (int k = 0; k < 5; k++) { render(); onTap(penKickX ? penKickX : 233, 200); if (k < 4) onTap(233, 200); }
   CK(penShots == 5, "five kicks are taken");
   CK(pet.coins == (uint32_t)penGoals * 2, "penalty pays 2 coins a goal");

@@ -348,6 +348,20 @@ bool Pet::buyBattleItem(uint8_t item, uint16_t cost) {
   return true;
 }
 
+bool Pet::findBattleItem(uint8_t item) {
+  if (item >= BI_COUNT || battleItems[item] >= 99) return false;
+  battleItems[item]++;
+  pendingSave = true;
+  return true;
+}
+
+void Pet::cheer(uint8_t joyAmt, uint8_t bondAmt) {
+  if (isEgg() || ceremony != CER_NONE) return;
+  joy = clamp100(joy + joyAmt);
+  if (bondAmt) addBond(bondAmt);
+  pendingSave = true;
+}
+
 bool Pet::consumeBattleItem(uint8_t item) {
   if (item >= BI_COUNT || !battleItems[item]) return false;
   battleItems[item]--;

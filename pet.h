@@ -135,6 +135,8 @@ public:
   void earnCoins(uint32_t n);
   bool spendCoins(uint32_t n);
   bool buyBattleItem(uint8_t item, uint16_t cost);
+  bool findBattleItem(uint8_t item);              // exploration find: +1 into the bag (max 99)
+  void cheer(uint8_t joyAmt, uint8_t bondAmt);    // a happy moment: joy, and bond within its daily cap
   bool consumeBattleItem(uint8_t item);
   bool giveGift(uint8_t kind);  // shop gifts; false if it could not apply
   // vinculo (del bicho: sube lento con cuidado, se resetea al nacer otro)
