@@ -1,6 +1,7 @@
 #include "audio.h"
 #include "gbsynth.h"
 #include "music.h"
+#include "music_explore.h"
 #include "pin_config.h"
 #include <Arduino.h>
 #include <Wire.h>
@@ -236,7 +237,7 @@ static void audioTask(void *) {
     // 0 = the gym leader battle, 3 = the victory fanfare. Winning used to play
     // index 2, which is the WILD BATTLE theme -- so a win sounded like the fight
     // had started again.
-    const MusicTrack &t = MUSIC_TBL[(m == MUS_VICTORY) ? 3 : 0];
+    const MusicTrack &t = (m == MUS_EXPLORE) ? MUSIC_EXPLORE : MUSIC_TBL[(m == MUS_VICTORY) ? 3 : 0];
     // start whichever channel is due
     if (clock >= at1) {
       if (mi1 >= t.n1) {                       // loop, or stop a one-shot
@@ -264,7 +265,7 @@ static void audioTask(void *) {
   }
 }
 
-void audioMusic(uint8_t id) { gMusic = (id < 3) ? id : (uint8_t)MUS_NONE; }
+void audioMusic(uint8_t id) { gMusic = (id < MUS_COUNT) ? id : (uint8_t)MUS_NONE; }
 
 void audioSetVolume(uint8_t v) {
   gVol = v > 10 ? 10 : v;

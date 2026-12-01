@@ -170,7 +170,9 @@ Roster fixed at **36 premium species** by direction (all eight Eevee forms now p
 - **Battles**: the foe is drawn from its own premium pack when it has one and measured free PSRAM leaves 1.2 MB spare after loading it (`premiumFileSize()` checks before any read); otherwise its PMD sprite. Released when the foe changes or the battle ends. Floating damage numbers over the side that was hit.
 - **Daily discoveries** (`gifts.h`): once a day a gift box waits beside the companion (berries, coins, a potion, or a treasure); 24 collectible treasures (four per biome) on a shelf (Explore > TREASURES), found as rare exploration finds and in gifts; a favourite activity per personality. No streaks or penalties; a day away is simply no gift. New save keys `gday`, `trsr` (old saves load defaults; in the backup schema).
 - **Fishing** uses the companion's premium art (watches, perks up at a bite, cheers a catch).
-- Tests added: `explore_test`, `battle_visual_test`, `gifts_test` (all with optional screenshot dirs), `premium_flow_test` covers all eight Eevee outcomes under controlled Pokédex conditions.
+- **Training** (ball, punching bag, reaction game): the companion takes part in premium art (chases the ball, punches beside the bag, readies beside the targets, cheers the result); PMD fallback.
+- **Exploring music**: "Over the Next Hill", an original 25.6 s two-voice walking tune (`tools/gen_explore_music.py` → `music_explore.h`, same note format and synth as the battle themes), plays only while on a trip; stops for a wild battle, on leaving, when the screen is switched off or nearly dark. Audio level not verified on hardware; a square-wave PC preview is in the private review folder.
+- Tests added: `explore_test` (incl. music on/off), `battle_visual_test`, `gifts_test`, `training_visual_test` (all with optional screenshot dirs), `premium_flow_test` covers all eight Eevee outcomes under controlled Pokédex conditions.
 
 ## Roster expansion, personalities and pet reactions — 2026-12-01 (afternoon)
 

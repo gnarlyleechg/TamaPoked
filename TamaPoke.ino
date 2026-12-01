@@ -958,6 +958,7 @@ void loop() {
 
   chessAiStep(now);
   actStep(now);
+  exploreMusicSync();
   audioHold(gameOpen || sackOpen || spdOpen);   // amplifier stays awake during a minigame
 
   // Touch handling can set lastInteract after the loop's initial timestamp.
@@ -2909,9 +2910,20 @@ void startSack() {
   sackNewHi = false;
 }
 
+uint32_t sackLastHit = 0;
+// The companion beside a training game: premium battle-scale clips when it has
+// a pack (ready stance, an attack on a hit, a victory at the end), else its PMD
+// sprite, else nothing (the game itself is unchanged).
+static void drawTrainBuddy(uint8_t act, uint32_t t, bool loop, int x, int ground) {
+  if (pet.isEgg()) return;
+  if (prem.loaded) { prem.setNight(false); premDraw(act, t, loop, true, x, ground); return; }
+  if (pmd.loaded) drawPmdAct(act == premium::A_ATTACK && pmd.has(PMD_ATTACK) ? PMD_ATTACK : PMD_IDLE, x, ground, t, loop, false, 2);
+}
+
 void sackTap() {
   if (millis() >= sackUntil) return;  // ya termino el tiempo
   sackHits++;
+  sackLastHit = millis();
   sfxPlay(SFX_PUNCH);
   sackShake = 16;  // sacude el saco
 }
@@ -2971,6 +2983,7 @@ void renderSack() {
     gfx->setTextSize(3);
     gfx->setCursor(CX - strlen(g) * 9, 210);
     gfx->print(g);
+    drawTrainBuddy(premium::A_VICTORY, 3500 - (sackOverUntil - now), false, 116, 330);
     gfx->setTextSize(2);
     if (sackNewHi && sackHits > 0) {
       gfx->setTextColor(UI_BAR_WARN);
@@ -3018,6 +3031,10 @@ void renderSack() {
   gfx->drawFastHLine(sx - 22, top + 68, 45, UI_INK);
   gfx->fillCircle(sx, top + 68, 8, UI_INK);
   gfx->fillCircle(sx, top + 68, 5, UI_WHITE);
+
+  // the companion trains alongside: braced, and a punch on every hit
+  drawTrainBuddy(now - sackLastHit < 520 ? premium::A_ATTACK : premium::A_READY,
+                 now - sackLastHit < 520 ? now - sackLastHit : now, now - sackLastHit >= 520, 116, 246);
 
   // contador de golpes
   char buf[8];
@@ -3114,7 +3131,11 @@ void renderGame() {
                          left < 5000 ? UI_BAR_WARN : UI_BAR_OK);
   }
 
-  if (pmd.loaded) {
+  if (prem.loaded && !pet.isEgg()) {           // premium: it runs after the ball
+    const bool moving = ballX > gamePetX + 4 || ballX < gamePetX - 4;
+    prem.setNight(false);
+    premDraw(moving ? premium::A_WALK : premium::A_IDLE, millis(), true, ballX >= gamePetX, (int)gamePetX, 398);
+  } else if (pmd.loaded) {
     uint8_t act = (ballX > gamePetX + 4) ? PMD_WALKR : (ballX < gamePetX - 4) ? PMD_WALKL : PMD_IDLE;
     if (!pmd.has(act)) act = PMD_IDLE;
     drawPmdAct(act, (int)gamePetX, 394, millis(), true, false, 3);
@@ -4972,11 +4993,13 @@ static uint16_t spdLife() {
   return life < SPD_LIFE_MIN ? SPD_LIFE_MIN : life;
 }
 
+uint32_t spdLastHit = 0;
 void spdTap(int16_t x, int16_t y) {
   if (spdOverUntil) return;
   int dx = x - spdX, dy = y - spdY;
   if (dx * dx + dy * dy <= (SPD_R + 14) * (SPD_R + 14)) {
     spdHits++;
+    spdLastHit = millis();
     sfxPlay(SFX_ARROW);
     spdSpawn();
   } else {
@@ -5003,6 +5026,7 @@ void renderSpeed() {
     gfx->setTextSize(3);
     gfx->setCursor(CX - strlen(g) * 9, 210);
     gfx->print(g);
+    drawTrainBuddy(premium::A_VICTORY, 3500 - (spdOverUntil - now), false, 116, 330);
     gfx->setTextSize(2);
     if (spdNewHi && spdHits > 0) {
       gfx->setTextColor(UI_BAR_WARN);
@@ -5034,6 +5058,10 @@ void renderSpeed() {
     sfxPlay(SFX_SAD);
     spdSpawn();
   }
+
+  // the companion cheers from the corner: braced, and a strike on every catch
+  drawTrainBuddy(now - spdLastHit < 480 ? premium::A_ATTACK : premium::A_READY,
+                 now - spdLastHit < 480 ? now - spdLastHit : now, now - spdLastHit >= 480, 104, 414);
 
   // the target, shrinking as its window runs out so the urgency is visible
   uint32_t age = now - spdBorn;
@@ -6444,6 +6472,19 @@ static int16_t exploreWildSpecies(uint8_t biome, uint32_t roll) {
     if (DEX_TBL[d].biome == biome && DEX_TBL[d].rarity >= R_COMUN && DEX_TBL[d].rarity <= R_RARO &&
         speciesHasArt(d) && regionAvailable(regionOfDex(d)) && !k--) return d;
   return -1;
+}
+
+// The walking tune plays while out on a trip, and only then: it stops when the
+// trip ends, when a wild battle takes over (its own music), and when the panel
+// is off or nearly dark, so it never runs the speaker on an unattended device.
+bool expMusicOn = false;
+void exploreMusicSync() {
+  const bool want = actOpen && actState == 4 && (expPhase == 1 || expPhase == 2) &&
+                    !battleOpen && !screenOff && dimStage < 2;
+  if (want == expMusicOn) return;
+  expMusicOn = want;
+  if (want) audioMusic(MUS_EXPLORE);
+  else if (!battleOpen) audioMusic(MUS_NONE);
 }
 
 static void exploreLeave() {

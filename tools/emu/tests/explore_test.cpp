@@ -10,6 +10,7 @@
 #include "pet.h"
 #include "explore.h"
 #include "dex.h"
+#include "audio.h"
 #include <cstdio>
 #include <cstdlib>
 #include <set>
@@ -28,6 +29,10 @@ extern explore::Trip expTrip;
 extern bool expWalking;
 extern int16_t expWildDex;
 extern char expMsg[40];
+extern bool screenOff;
+extern uint8_t dimStage;
+void exploreMusicSync();
+uint8_t emuMusic();
 void emuSetSpriteDir(const char *);
 void emuSetCaptureTime(uint32_t);
 static uint32_t T = 100000;
@@ -90,6 +95,11 @@ int main() {
   actOpen = true; actState = 0; shot("01_activities");
   onTap(233, 128); CK(actState == 4 && expPhase == 0, "EXPLORE opens the destination choice"); shot("02_destinations");
   onTap(233, 96 + 36); CK(expPhase == 1 && expTrip.biome == expDest[0], "tapping a destination starts a trip there"); shot("03_trip");
+  loop(); CK(emuMusic() == MUS_EXPLORE, "the walking tune plays on a trip");
+  screenOff = true; exploreMusicSync(); CK(emuMusic() == MUS_NONE, "music stops when the screen is switched off");
+  screenOff = false; exploreMusicSync(); CK(emuMusic() == MUS_EXPLORE, "and resumes when it comes back on");
+  dimStage = 2; exploreMusicSync(); CK(emuMusic() == MUS_NONE, "and stops once the panel has nearly gone dark");
+  dimStage = 0; exploreMusicSync();
 
   std::set<int> kinds; bool paid = true, nothingLost = true, wildGreeted = false, wildBattle = false;
   int trips = 0;
@@ -141,6 +151,7 @@ int main() {
   for (uint8_t i = 0; i < 3; i++) walkTo(i);
   CK(pet.coins == c0, "coins respect the activities' daily cap");
   onTap(233, 400); CK(actState == 0, "BACK returns to the activities list");
+  exploreMusicSync(); CK(emuMusic() == MUS_NONE, "leaving exploration stops the walking tune");
   printf(bad ? "FAILED\n" : "ALL PASS\n");
   return bad ? 1 : 0;
 }
