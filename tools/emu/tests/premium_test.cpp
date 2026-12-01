@@ -232,6 +232,21 @@ int main() {
     }
     CK(reactionFor(companion::RX_GREET, 0) == A_GREET, "the welcome home has its own clip");
     CK(reactionFor(companion::RX_PET, 0) != reactionFor(companion::RX_PET, 1), "consecutive pats alternate between enjoying it and nuzzling");
+    {
+      bool alt = true, affectionate = true;
+      std::set<uint8_t> all;
+      for (uint8_t a = 0; a < companion::ARCH_COUNT; a++) {
+        const uint8_t r0 = reactionFor(companion::RX_PET, 0, a), r1 = reactionFor(companion::RX_PET, 1, a);
+        if (r0 == r1) alt = false;
+        for (uint8_t r : { r0, r1 }) {
+          all.insert(r);
+          if (r != A_NUZZLE && r != A_PETTED && r != A_HAPPY && r != A_LOOK && r != A_NOD && r != A_CONTENT) affectionate = false;
+        }
+        if (reactionFor(companion::RX_GREET, 0, a) != A_GREET) affectionate = false;
+      }
+      CK(alt && affectionate, "every personality answers a pat in its own affectionate way, alternating, and greets the same");
+      CK(all.size() >= 5, "personalities answer pats differently (a happy wriggle, a nod, a contented sigh...)");
+    }
     CK(reactionFor(companion::RX_CELEBRATE, 0) == A_VICTORY_HOME && reactionFor(companion::RX_ENCOURAGE, 0) == A_DEFEAT_HOME,
        "a win celebrates, a loss is met calmly");
   }

@@ -7708,7 +7708,7 @@ void drawPetPremium(uint32_t now, PetMood mood, bool calm, uint8_t need, uint8_t
   else if (act == PMD_WALKL || act == PMD_WALKR) in.base = premium::B_WALK;
   in.walkDir = act == PMD_WALKR ? 1 : (act == PMD_WALKL ? -1 : 0);
   if (calm && cmpOv.active(now)) {
-    in.shot = premium::reactionFor(cmpOv.cur.kind, cmpOv.petFlip);
+    in.shot = premium::reactionFor(cmpOv.cur.kind, cmpOv.petFlip, companion::archetypeFor(pet.speciesId));
     in.shotKey = cmpOv.cur.t0 | 1u;
   } else if (calm && beh.mode == 2) {
     in.shot = premium::gestureFor(beh.act, beh.fx, need, beh.t0, companion::archetypeFor(pet.speciesId));

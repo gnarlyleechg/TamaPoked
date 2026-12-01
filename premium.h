@@ -449,10 +449,20 @@ static inline uint8_t gestureFor(uint8_t pmdAct, uint8_t fx, uint8_t need, uint3
   }
 }
 
-static inline uint8_t reactionFor(uint8_t kind, uint32_t seed) {
+// A caress is answered in the creature's own way; consecutive pats still
+// alternate between two affectionate clips so it never feels canned.
+static inline uint8_t reactionFor(uint8_t kind, uint32_t seed, uint8_t arch = 0) {
   switch (kind) {
     case companion::RX_GREET: return A_GREET;
-    case companion::RX_PET: return (seed & 1) ? A_NUZZLE : A_PETTED;
+    case companion::RX_PET:
+      switch (arch) {
+        case companion::ARCH_ENERGETIC: return (seed & 1) ? A_HAPPY : A_PETTED;     // wriggles with delight
+        case companion::ARCH_PLAYFUL:   return (seed & 1) ? A_HAPPY : A_NUZZLE;     // giggly, then a cuddle
+        case companion::ARCH_CURIOUS:   return (seed & 1) ? A_LOOK : A_NUZZLE;      // looks up at you, leans in
+        case companion::ARCH_CONFIDENT: return (seed & 1) ? A_NOD : A_PETTED;       // a pleased, dignified nod
+        case companion::ARCH_SLEEPY:    return (seed & 1) ? A_CONTENT : A_PETTED;   // melts into a happy sigh
+        default: return (seed & 1) ? A_NUZZLE : A_PETTED;
+      }
     case companion::RX_CELEBRATE: return A_VICTORY_HOME;
     case companion::RX_ENCOURAGE: return A_DEFEAT_HOME;
     default: return A_NONE;
