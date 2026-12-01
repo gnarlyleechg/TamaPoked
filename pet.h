@@ -300,8 +300,12 @@ public:
   void toggleLight();
   bool isNightHour() const;
   void setScreenOff(bool off);  // the sketch reports the PWR button
+  // Screen came on but do NOT wake a sleeping creature -- only care interactions
+  // should do that. Use for the wake-only touch path (swallowGesture = true).
+  void notifyScreenOn();
   bool screenIsOff = false;
   void dbgTick() { tick(); }   // tests drive minutes directly; tick() is private
+  void dbgClearBondCooldown() { petBondUntil = 0; }  // reset petting bond cooldown (test isolation)
   // syncClock() reads "seen" back out of NVS, so a test has to put it there
   void dbgSetSeen(uint32_t e) { lastSeenEpoch = e; prefs.putUInt("seen", e); }
   uint8_t sleepAuto = SLEEP_NONE;   // who decided the current sleep state  // dormir / despertar
@@ -458,6 +462,7 @@ private:
   bool eggShiny = false;       // sorpresa sorteada al crear el huevo
   uint8_t eggTaps = 0;
   uint8_t mistakeCooldown = 0;
+  uint8_t goodCareMin = 0;     // accumulated good-care minutes; resets after forgiving a mistake
   uint8_t ticksSinceSave = 0;
   bool pendingSave = false;     // guardado periodico pendiente de volcar
   bool saveRetryBlocked = false;
@@ -470,6 +475,7 @@ private:
   uint16_t goodTicks = 0;  // racha bien cuidado: forja la DEF
   uint32_t ceremonyUntil = 0;
   uint8_t bondToday = 0;       // tope diario de subida de vinculo
+  uint32_t petBondUntil = 0;  // petting bond cooldown (RAM only; resets on hatch)
   uint32_t medalUntil = 0;     // celebracion de medalla en pantalla
   uint32_t milestoneUntil = 0; // celebracion de hito de racha
 

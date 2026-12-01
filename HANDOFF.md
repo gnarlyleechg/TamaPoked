@@ -100,3 +100,9 @@ Next: continue the emulator quality pass on the current local build, especially 
 - Files: new `companion.h` (pure decisions), glue in `TamaPoke.ino` (`behNext`, `drawPetPMD`, `drawNeedCue`, `companionLoop/Pet/Offer/Interrupt`), RAM-only hooks in `pet.h/.cpp`, runaway removed (`pet.cpp/.h`, console `RUN`/`ABANDON`, button), tests `companion_test`, `companion_flow_test` (needs the local sprite pack; reports SKIP without it), sfx log in `tools/emu/host_impl.cpp`, tooling `tools/emu/clips/` (record.sh, playable.sh).
 - Stopped at the creative review checkpoint: do not extend to the other archetypes before Bulbasaur’s real behaviour is judged. Review questions: is POSE (open mouth) right for a gentle greeting; are the berry bubble and “z”s legible; should evolutions inherit the profile; want a yawn/glance/low-hop art pass.
 - Next after approval: physical checks in `DEVICE_CHECKLIST.md` (Living Companion section) once hardware work is authorized; otherwise the remaining archetypes as new `profileFor()` rows.
+
+## A2.2 Care recovery and interaction refinement — 2026-12-01
+
+- Local branch `codex/tamapoke-v324-development-candidate-2026-11-27`, on `705a82a`; changes in `pet.h/.cpp`, `companion.h`, `TamaPoke.ino`, `companion_test.cpp`, `companion_flow_test.cpp`. Evidence and limits: STATUS.md.
+- Full suite 52/52; pinned build exit 0. Not tested on hardware.
+- Stopped at the creative review checkpoint. Open: the reboot loophole (needs a save change, deferred) and judging NOD as the greeting on the device.

@@ -102,7 +102,7 @@ inline Profile adjustFor(Profile p, Need n) {
                       p.restMinMs = (uint16_t)(p.restMinMs + p.restMinMs / 2);
                       p.restMaxMs = (uint16_t)(p.restMaxMs + p.restMaxMs / 2); break;  // little energy
     case NEED_DIRTY:  p.walkPct /= 2; break;
-    case NEED_LONELY: p.wPose += 2; p.wNod += 1; break;                                // invites a pat
+    case NEED_LONELY: p.wNod += 2; p.wBreath += 1; break;                              // gentle invitation, not expressive pose
     default: break;
   }
   return p;
@@ -229,7 +229,8 @@ inline Anim planReaction(uint8_t kind, uint16_t mask, const uint32_t *actMs, uin
   Anim a; a.kind = kind; a.t0 = now;
   switch (kind) {
     case RX_GREET: {
-      static const uint8_t pr[] = { PMD_POSE, PMD_NOD, PMD_BREATH };
+      // NOD first: gentle and affectionate for Bulbasaur; POSE reserved for celebrations.
+      static const uint8_t pr[] = { PMD_NOD, PMD_BREATH, PMD_POSE };
       a.act = pickClip(mask, pr, 3); a.prio = P_GREET; a.swayPx = 2; a.bobPx = 1;
       const uint32_t base = actMs[a.act] ? actMs[a.act] : 600;
       a.dur = base < 1100 ? 1100 : base + 300;

@@ -35,6 +35,30 @@ as soon as it is fed, bathed, played with or rested. Offline absence is unchange
 (15 floor, no mistakes, no runaway, two-week cap). `CER_RUNAWAY` stays in the enum
 so `lastEnd` values in existing saves keep their meaning; nothing starts it.
 
+### A2.2 care recovery and interaction refinement
+
+- **Evolution penalty is capped.** `canEvolveNow()` counts at most 5 care mistakes
+  (`evolveLevel + min(careMistakes,5) + evoPen`), so any history of neglect still
+  evolves at or below level `evolveLevel + 5`, and always before the level-100 cap.
+- **Good care forgives.** While awake with every stat at or above 40, a RAM-only
+  minute counter (`goodCareMin`) forgives one care mistake per 60 accumulated
+  minutes. A bad minute pauses the counter; it does not reset it. Offline absence
+  never adds mistakes and never counts as good care. The saved `mist` value simply
+  shrinks, so existing saves load unchanged. The "no care mistakes" medal is
+  re-earned once the count returns to 0.
+- **Petting bond cooldown.** `caress()` keeps its joy, heart and visual response on
+  every touch but awards bond at most once per 60 s (`petBondUntil`, RAM only). Other
+  activities (cleaning, feeding, play) are not rate-limited; the daily cap is
+  unchanged. **Deferred:** `bondToday` is not persisted, so a reboot still resets the
+  daily cap and the cooldown. Fixing that needs a save-schema change, which A2.2
+  excludes.
+- **Greeting and sleep.** The welcome home prefers NOD, then BREATH, then POSE;
+  POSE is left for celebrations, and a lonely creature invites with NOD/BREATH. A
+  touch that only wakes the screen calls `Pet::notifyScreenOn()`, which does not wake
+  a sleeping creature. A care touch (`caress()`) wakes an auto-sleeping creature, but
+  never the player's own bedtime. The greeter still drops a welcome home while the
+  creature sleeps; it is not replayed later.
+
 ## How it is built
 
 - `companion.h` — pure decisions (no drawing, sound, clock, NVS): profiles,

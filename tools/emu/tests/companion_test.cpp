@@ -154,7 +154,7 @@ int main() {
     ck(h.walk < g.walk, "hungry: it stays closer to where it is");
     ck(s.byAct[PMD_SLEEP] > 0 && s.walk == 0, "sleepy: it dozes for a moment and does not wander");
     ck(q.shakes > 0 && q.byAct[PMD_SLEEP] == 0, "dirty: it shakes itself off");
-    ck(l.byAct[PMD_POSE] * g.gesture > g.byAct[PMD_POSE] * l.gesture, "lonely: a bigger share of its gestures are the greeting pose, inviting a pat");
+    ck(l.byAct[PMD_NOD] * g.gesture > g.byAct[PMD_NOD] * l.gesture, "lonely: a bigger share of its gestures are gentle nods -- an affectionate invitation, not the expressive pose");
     ck(h.hurt + s.hurt + q.hurt + l.hurt == 0, "no need ever uses the HURT pose");
     uint16_t noSleep = full & ~(1u << PMD_SLEEP);
     Stats ns = run(PROFILE_GENTLE, NEED_SLEEPY, noSleep, ms, 1000, 31);
@@ -166,13 +166,13 @@ int main() {
   {
     uint32_t t = 5000;
     Anim a = planReaction(RX_GREET, full, ms, t, false);
-    ck(a.act == PMD_POSE && a.prio == P_GREET, "greeting uses POSE when the species has it");
+    ck(a.act == PMD_NOD && a.prio == P_GREET, "greeting uses NOD when the species has it (gentle, not expressive)");
     ck(a.dur >= 1100 && a.dur <= 2000, "and is brief (about a second)");
-    uint16_t m = full & ~(1u << PMD_POSE);
-    ck(planReaction(RX_GREET, m, ms, t, false).act == PMD_NOD, "without POSE the greeting falls back to NOD");
-    m &= ~(1u << PMD_NOD);
-    ck(planReaction(RX_GREET, m, ms, t, false).act == PMD_BREATH, "...then BREATH");
+    uint16_t m = full & ~(1u << PMD_NOD);
+    ck(planReaction(RX_GREET, m, ms, t, false).act == PMD_BREATH, "without NOD the greeting falls back to BREATH");
     m &= ~(1u << PMD_BREATH);
+    ck(planReaction(RX_GREET, m, ms, t, false).act == PMD_POSE, "...then POSE");
+    m &= ~(1u << PMD_POSE);
     Anim bare = planReaction(RX_GREET, m, ms, t, false);
     ck(bare.act == PMD_IDLE && bare.dur > 0, "...then a plain bob on IDLE: every species still answers");
 
@@ -319,8 +319,26 @@ int main() {
     ck(p.fullness >= 40, "berries feed it again");
     ck(p.lowestStat() >= 40, "every need is back above the 'sad' line");
     ck(p.mood() == MOOD_HAPPY, "and it is happy");
-    ck(p.careMistakes == mistakes, "recovery does not erase the history (the consequence is meaningful)");
-    ck(DEX_TBL[1].evolvesTo != 0 && p.level() + 0u < 100u, "(Bulbasaur can still evolve later: a delay, never a loss)");
+    ck(p.careMistakes == mistakes, "immediate care does not instantly forgive mistakes; that takes accumulated good care");
+    // 60 good-care ticks (1 hour with every stat above 40) forgive one mistake.
+    const uint32_t base = p.lastSeenEpoch;
+    for (int i = 0; i < 60; i++) {
+      p.fullness = p.joy = p.energy = p.hygiene = 100;
+      p.lastSeenEpoch = base + (uint32_t)i * 60; p.sleeping = false; p.dbgTick();
+    }
+    ck(p.careMistakes < mistakes, "one hour of good care forgives one past mistake");
+    // cap at 5 effective levels: even 100 mistakes cannot block evolution forever
+    {
+      Pet c; c.begin(); c.dbgHatchAs(1, false);
+      c.sleeping = false; c.fullness = c.joy = c.energy = c.hygiene = 60;
+      c.careMistakes = 100;
+      c.ageMinutes = (uint32_t)(DEX_TBL[1].evolveLevel + 5) * MINUTES_PER_LEVEL;
+      ck(c.canEvolveNow(), "cap at 5 levels: even 100 care mistakes cannot prevent evolution at evolveLevel + 5");
+      c.careMistakes = 6;
+      c.ageMinutes = (uint32_t)(DEX_TBL[1].evolveLevel + 5) * MINUTES_PER_LEVEL;
+      ck(c.canEvolveNow(), "6 care mistakes: effective penalty capped at 5, still evolves at evolveLevel + 5");
+    }
+    ck(DEX_TBL[1].evolvesTo != 0 && p.level() + 0u < 100u, "(Bulbasaur can still evolve later)");
 
     // it survives a restart in its neglected-then-recovered state
     Pet q; q.begin();
@@ -351,6 +369,27 @@ int main() {
     ck(na > 0 && na == nb && memcmp(a, b, na) == 0, "the companion's state never reaches the save: the export is byte-identical");
     Pet q; q.begin();
     ck(q.awayMinutes == 0 && q.activitySeq == 0, "and it is not restored either (RAM only)");
+  }
+
+  // ---------------------------------------------------------------- petting bond cooldown
+  {
+    Pet p; p.begin(); p.dbgHatchAs(1, false);
+    p.sleeping = false; p.fullness = p.joy = p.energy = p.hygiene = 100;
+    p.dbgClearBondCooldown();
+    const uint8_t b0 = p.bond;
+    p.caress(); g_ms += 100;
+    ck(p.bond > b0, "first caress grants bond");
+    const uint8_t b1 = p.bond;
+    p.caress(); g_ms += 100;
+    ck(p.bond == b1, "a second caress within 60s does not grant additional bond (cooldown active)");
+    g_ms += 60000UL;  // advance past the cooldown
+    p.caress();
+    ck(p.bond > b1, "after the 60-second cooldown, a caress grants bond again");
+    // other interactions (clean) are not rate-limited by the petting cooldown
+    p.dbgClearBondCooldown(); p.caress(); g_ms += 100; // cooldown active again
+    const uint8_t b2 = p.bond;
+    p.poops = 1; p.hygiene = 60; p.clean();
+    ck(p.bond > b2, "clean() grants bond even when the petting cooldown is active");
   }
 
   printf("%s\n", bad ? "FAILURES" : "all good");

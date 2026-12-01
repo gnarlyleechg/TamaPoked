@@ -224,6 +224,14 @@ void Pet::tick() {
                            // a -3 cada 30 min se perdia mucho mas de lo que se
                            // podia ganar en todo un dia y el vinculo se atascaba
   }
+  // Good care forgives past mistakes: one per accumulated hour above the care floor.
+  // The counter does not reset on a bad tick, only stops incrementing.
+  if (!sleeping && lowestStat() >= 40) {
+    if (++goodCareMin >= 60 && careMistakes > 0) {
+      careMistakes--;
+      goodCareMin = 0;
+    }
+  }
 
   checkMedals();  // la evolucion la dispara el usuario (canEvolveNow + tap), no el tick
   checkLearnGates();
@@ -265,6 +273,8 @@ void Pet::reviveFrom(const PartyMon &m) {
   medals = m.medals;
   careMistakes = 0;
   mistakeCooldown = 0;
+  goodCareMin = 0;
+  petBondUntil = 0;
   sleeping = false;
   bond = 0;
   bondToday = 0;
@@ -997,6 +1007,8 @@ void Pet::hatch() {
   berryKnown = false;
   bond = 0;          // vinculo, medallas y nombre son del individuo
   bondToday = 0;
+  goodCareMin = 0;
+  petBondUntil = 0;
   medals = 0;
   newMedal = 0;
   nick[0] = 0;
@@ -1024,7 +1036,9 @@ bool Pet::canEvolveNow() const {
   // evoPen is the day owed for retiring the PREVIOUS creature early. It rides
   // on the same threshold careMistakes already moves, so there is one rule for
   // "this creature evolves later" rather than two that can disagree.
-  return level() >= (uint16_t)(d.evolveLevel + careMistakes + evoPen) &&
+  // Cap the effective evolution delay at 5 levels so evolution is always reachable.
+  const uint8_t cm = careMistakes > 5 ? 5 : careMistakes;
+  return level() >= (uint16_t)(d.evolveLevel + cm + evoPen) &&
          lowestStat() >= 40;
 }
 
@@ -1257,6 +1271,12 @@ void Pet::setScreenOff(bool off) {
   save();
 }
 
+void Pet::notifyScreenOn() {
+  screenIsOff = false;
+  applyAutoSleep();
+  save();
+}
+
 void Pet::toggleLight() {
   if (ceremony != CER_NONE) return;
   if (isEgg()) return;
@@ -1279,10 +1299,16 @@ void Pet::clean() {
 
 void Pet::caress() {
   if (ceremony != CER_NONE) return;
-  if (isEgg() || sleeping) return;
+  if (isEgg()) return;
+  if (sleeping) {
+    // A care interaction wakes a naturally (auto) sleeping creature; the player's
+    // own bedtime is respected until normal morning waking.
+    if (sleepAuto == SLEEP_AUTO) { sleeping = false; sleepAuto = SLEEP_NONE; pendingSave = true; }
+    else return;
+  }
   joy = clamp100(joy + 5);
   heartUntil = millis() + HEART_MS;
-  addBond(1);
+  if (millis() >= petBondUntil) { addBond(1); petBondUntil = millis() + 60000UL; }
   registerCare();
 }
 

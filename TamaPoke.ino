@@ -1331,7 +1331,7 @@ void handleTouch() {
     tStart = millis();
     holdFired = false;
     swallowGesture = (dimStage > 0) || screenOff;  // si estaba a oscuras, solo despierta
-    if (screenOff) pet.setScreenOff(false);        // waking the screen wakes it
+    if (screenOff) pet.notifyScreenOn();           // screen on; creature stays asleep until it is cared for
     screenOff = false;
     lastInteract = millis();
   } else if (pressed) {  // sigue apoyado
@@ -7485,7 +7485,7 @@ void companionPet() {
 void companionLoop(uint32_t now) {
   // lastInteract can be stamped a hair after `now` was read this iteration
   cmpGreet.observe(now, lastInteract > now ? 0 : now - lastInteract);
-  if (pet.sleeping || pet.isEgg()) cmpGreet.cancel();   // never woken to be greeted
+  if (pet.sleeping || pet.isEgg()) cmpGreet.cancel();
   const uint8_t cur = uiCurrentScreen();
   if (cur == SCR_MAIN && cmpPrevScreen != SCR_MAIN) {
     const bool fromActivity = cmpPrevScreen == SCR_BATTLE || cmpPrevScreen == SCR_WIN || cmpPrevScreen == SCR_GAME;

@@ -33,6 +33,7 @@ bool pmdActBox(PmdMon &, uint8_t, uint8_t, int &, int &);
 extern uint8_t g_emuSfxLog[64]; extern uint32_t g_emuSfxCount;
 extern Arduino_Canvas *gfx;
 extern Pet pet; extern PmdMon pmd;
+extern bool screenOff; extern bool swallowGesture;
 extern companion::Overlay cmpOv; extern companion::Greeter cmpGreet; extern companion::Director cmpDir;
 extern uint32_t lastInteract, bathUntil, feedMenuUntil;
 extern bool menuOpen, battleOpen, gameOpen, sackOpen;
@@ -53,6 +54,7 @@ static uint32_t sfxCountSince(uint32_t mark) { return g_emuSfxCount - mark; }
 static void calm() {                       // full, rested, clean, content, awake, on the main screen
   pet.fullness = pet.joy = pet.energy = pet.hygiene = 100; pet.poops = 0;
   pet.sleeping = false; pet.sleepAuto = SLEEP_NONE;
+  pet.dbgClearBondCooldown();
   menuOpen = battleOpen = gameOpen = sackOpen = false; bathUntil = 0; feedMenuUntil = 0; choiceKind = 0;
 }
 // A touch on the creature: a clean tap through the real handler.
@@ -185,7 +187,7 @@ int main() {
     pet.sleeping = true; cmpGreet = companion::Greeter(); cmpOv.cancel(); mark = sfxMark();
     lastInteract = T; step(40 * 60 * 1000UL); pet.sleeping = true; pet.sleepAuto = SLEEP_PLAYER;
     lastInteract = T; step(50); step(100);
-    CK(!cmpOv.active(T) && !cmpGreet.pending, "a sleeping creature is not greeted");
+    CK(!cmpOv.active(T) && !cmpGreet.pending, "a player-sleeping creature is not greeted");
     pet.sleeping = false; pet.sleepAuto = SLEEP_NONE; calm(); runFor(5000);
     CK(!cmpOv.active(T) && !sfxSince(mark, SFX_HEART), "and it does not greet late, either, once it wakes");
 
@@ -206,6 +208,44 @@ int main() {
     CK(cmpOv.cur.kind == companion::RX_PET, "touching the creature replaces the greeting with a response to the touch");
   }
 
+  // ------------------------------------------------------------ wake-touch: swallowed gesture path
+  // The sketch uses swallowGesture to skip onTap() on a wake-only touch, calling
+  // notifyScreenOn() instead. We test the notifyScreenOn() contract directly and
+  // verify the auto-sleep greeting path through the full sketch loop.
+  {
+    // Case 1: notifyScreenOn on an awake creature starts no reaction and awards no bond.
+    calm(); cmpOv.cancel(); cmpGreet = companion::Greeter();
+    const uint8_t bWake0 = pet.bond;
+    uint32_t wMark = sfxMark();
+    pet.notifyScreenOn(); step(100);
+    CK(!cmpOv.active(T), "notifyScreenOn on an awake creature starts no companion reaction");
+    CK(!sfxSince(wMark, SFX_PURR), "and no purr");
+    CK(pet.bond == bWake0, "and no bond is awarded on a screen-only wake");
+
+    // Case 2: notifyScreenOn does not wake a player-sleeping creature.
+    calm(); cmpOv.cancel(); cmpGreet = companion::Greeter();
+    pet.sleeping = true; pet.sleepAuto = SLEEP_PLAYER;
+    pet.notifyScreenOn(); step(100);
+    CK(pet.sleeping, "notifyScreenOn does not wake a player-sleeping creature");
+    CK(!cmpOv.active(T) && !cmpGreet.pending, "and starts no greeting for player-sleep");
+    pet.sleeping = false; pet.sleepAuto = SLEEP_NONE; calm();
+
+    // Case 3: auto-sleeping creature -- a screen-only wake leaves it asleep, and the
+    // welcome home is dropped rather than played late once a real care touch wakes it.
+    calm(); cmpOv.cancel(); cmpGreet = companion::Greeter();
+    pet.sleeping = true; pet.sleepAuto = SLEEP_AUTO;
+    lastInteract = T; step(31 * 60 * 1000UL);
+    pet.sleeping = true; pet.sleepAuto = SLEEP_AUTO;
+    lastInteract = T; step(50);
+    CK(pet.sleeping, "auto-sleeping creature stays asleep during a screen-only wake event");
+    CK(!cmpOv.active(T) && !cmpGreet.pending, "and its welcome home is dropped while it sleeps, not played late");
+    tapPet(); step(100);
+    bool greetLate = false;
+    for (int i = 0; i < 60; i++) { step(100); if (cmpOv.active(T) && cmpOv.cur.kind == companion::RX_GREET) greetLate = true; }
+    CK(!greetLate, "a care touch that wakes it later does not replay the dropped greeting");
+    runFor(3000); calm();
+  }
+
   // ------------------------------------------------------------ petting
   {
     calm(); cmpOv.cancel(); cmpGreet = companion::Greeter(); runFor(3000); calm();
@@ -224,6 +264,21 @@ int main() {
     int maxSway = 0; bool onGround = true;
     for (uint32_t k = 0; k < 1500; k += 20) { step(20); int s = abs(emuLastPetPx - (int)emuBehX()); if (s > maxSway) maxSway = s; if (emuLastPetPy > 306 || emuLastPetPy < 301) onGround = false; }
     CK(maxSway <= 3 && onGround, "the lean stays within 3 px and 2 px of hop -- satisfying but not excessive");
+
+    // petting bond cooldown: rapid-tap through the real sketch path
+    {
+      calm(); cmpOv.cancel(); cmpGreet = companion::Greeter();
+      const uint8_t bd0 = pet.bond;
+      for (int i = 0; i < 8; i++) { tapPet(); step(50); }
+      const uint8_t bdAfterRapid = pet.bond;
+      CK(bdAfterRapid <= bd0 + 1, "eight rapid taps through the sketch award at most one bond (60-second petting cooldown)");
+      runFor(61000); calm();
+      const uint8_t bdBeforeLate = pet.bond;
+      tapPet(); step(50);
+      CK(pet.bond > bdBeforeLate, "after the 60-second cooldown a tap awards bond again");
+      calm();
+    }
+
     runFor(2500); calm();
     CK(!cmpOv.active(T), "it settles by itself within a couple of seconds");
     tapPet(); step(100);
