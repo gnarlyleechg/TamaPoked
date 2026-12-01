@@ -153,6 +153,43 @@ static void loadNvs(const char *path) {
   }
   fclose(f);
 }
+// Premium-review scenarios (they work with the PMD sprite too, for comparison).
+void startBath(); void emuWalkPilot(int, bool, uint32_t);
+static void sSleep() {                               // bedtime, a few breaths, waking
+  for (int i = 0; i < 15; i++) { frame(); calm(); }
+  mark(); pet.sleeping = true; pet.sleepAuto = SLEEP_PLAYER;
+  for (int i = 0; i < 6 * 15; i++) { frame(); pet.sleeping = true; }
+  pet.sleeping = false; pet.sleepAuto = SLEEP_NONE;
+  for (int i = 0; i < 3 * 15; i++) { frame(); calm(); }
+}
+static void sEat() {
+  for (int i = 0; i < 15; i++) { frame(); calm(); }
+  mark(); pet.fullness = 40; pet.feedBerry(0);
+  for (int i = 0; i < 6 * 15; i++) frame();
+}
+static void sBath() {
+  for (int i = 0; i < 15; i++) { frame(); calm(); }
+  mark(); pet.hygiene = 30; startBath();
+  for (int i = 0; i < 7 * 15; i++) frame();
+}
+static void sWalk() {                                // across the room and back
+  for (int i = 0; i < 10; i++) { frame(); calm(); }
+  mark(); emuWalkPilot(170, true, 0);
+  for (int i = 0; i < 7 * 15; i++) { frame(); calm(); }
+  emuWalkPilot(300, false, 0);
+  for (int i = 0; i < 7 * 15; i++) { frame(); calm(); }
+}
+static void sBattle() {
+  calm(); startBattle(19, 8);
+  mark();
+  for (int i = 0; i < 12 * 15; i++) frame();
+}
+static void sNight() {                               // the same idle in the night room
+  pet.dbgSetSeen(22UL * 3600);
+  mark();
+  for (int i = 0; i < 12 * 15; i++) { frame(); calm(); pet.dbgSetSeen(22UL * 3600); }
+}
+
 static void sBootAway() {
   for (int i = 0; i < 6 * 15; i++) {
     frame();
@@ -192,6 +229,8 @@ static int seedSave(const char *state, const char *path) {
 int main(int argc, char **argv) {
   if (argc < 3) { fprintf(stderr, "usage: %s scenario find | rec a b fps outfile\n", argv[0]); return 2; }
   const char *name = argv[1];
+  extern bool g_emuFailPremiumAlloc;
+  g_emuFailPremiumAlloc = getenv("NOPREMIUM") != nullptr;   // record the PMD sprite for comparison
   if (!strcmp(name, "seed") && argc >= 4) return seedSave(argv[2], argv[3]);
   const bool rec = !strcmp(argv[2], "rec");
   if (rec) {
@@ -216,6 +255,12 @@ int main(int argc, char **argv) {
   else if (!strcmp(name, "return_win")) sReturnWin();
   else if (!strcmp(name, "return_loss")) sReturnLoss();
   else if (!strcmp(name, "bootaway")) sBootAway();
+  else if (!strcmp(name, "sleep")) sSleep();
+  else if (!strcmp(name, "eat")) sEat();
+  else if (!strcmp(name, "bath")) sBath();
+  else if (!strcmp(name, "walk")) sWalk();
+  else if (!strcmp(name, "battle")) sBattle();
+  else if (!strcmp(name, "night")) sNight();
   else { fprintf(stderr, "unknown scenario %s\n", name); return 2; }
   if (rec) fclose(out);
   else printf("%d %d\n", eventFrame, frameNo);

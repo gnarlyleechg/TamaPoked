@@ -2,6 +2,7 @@
 // TPK2/TPTH parser, just reading from a directory instead of the SD card.
 #include "Arduino.h"
 #include "sdmon.h"
+#include "premium.h"
 #include "rtcbat.h"
 #include "audio.h"
 #include "linknow.h"
@@ -36,6 +37,22 @@ static uint8_t *slurp(const std::string &path, uint32_t *size) {
   fclose(f);
   *size = (uint32_t)n;
   return b;
+}
+
+// Tests flip this to prove an out-of-memory PSRAM allocation falls back cleanly.
+bool g_emuFailPremiumAlloc = false;
+static void *premAlloc(size_t n) { return g_emuFailPremiumAlloc ? nullptr : malloc(n); }
+
+bool loadPremium(premium::Pack &p, int16_t dex) {
+  p.unload();
+  if (dex < 1 || dex > 999) return false;
+  char name[24];
+  snprintf(name, sizeof(name), "/q%03u.bin", (unsigned)dex);
+  uint32_t size = 0;
+  uint8_t *b = slurp(g_spriteDir + name, &size);
+  if (!b) return false;
+  if (!p.parse(b, size, premAlloc) || p.dex != dex) { p.unload(); return false; }
+  return true;
 }
 
 bool PmdMon::load(int16_t dexNum, bool shiny) {

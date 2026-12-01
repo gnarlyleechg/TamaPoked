@@ -34,6 +34,7 @@ extern uint8_t g_emuSfxLog[64]; extern uint32_t g_emuSfxCount;
 extern Arduino_Canvas *gfx;
 extern Pet pet; extern PmdMon pmd;
 extern bool screenOff; extern bool swallowGesture;
+extern bool g_emuFailPremiumAlloc;   // this suite checks the PMD path; premium_flow_test covers the premium one
 extern companion::Overlay cmpOv; extern companion::Greeter cmpGreet; extern companion::Director cmpDir;
 extern uint32_t lastInteract, bathUntil, feedMenuUntil;
 extern bool menuOpen, battleOpen, gameOpen, sackOpen;
@@ -63,6 +64,7 @@ static void tapPet() { lastInteract = T; onTap(233, 200); }
 static void absence(uint32_t ms) { lastInteract = T; step(ms); lastInteract = T; step(50); }
 
 int main() {
+  g_emuFailPremiumAlloc = true;
   emuSetSpriteDir(SPRITE_DIR);
   emuSetCaptureTime(T);
   setup(); for (int i = 0; i < 4; i++) loop();

@@ -2,6 +2,7 @@
 #include "noart.h"
 #include "pin_config.h"
 #include "pet.h"   // gRegionArt, REGIONS -- the mask this narrows
+#include "premium.h"
 #include <FS.h>
 #include <SD_MMC.h>
 
@@ -91,6 +92,27 @@ void PmdMon::unload() {
     a.data = nullptr;
   }
   loaded = false;
+}
+
+static void *premAlloc(size_t n) { return ps_malloc(n); }
+
+bool loadPremium(premium::Pack &p, int16_t dex) {
+  p.unload();
+  if (!sdReady || dex < 1 || dex > DEX_COUNT) return false;
+  char path[24];
+  snprintf(path, sizeof(path), "/mons/q%03u.bin", (unsigned)dex);
+  File f = SD_MMC.open(path, FILE_READ);
+  if (!f) return false;
+  const uint32_t n = f.size();
+  if (n < 16 || n > premium::MAX_FILE) { f.close(); return false; }
+  uint8_t *b = (uint8_t *)ps_malloc(n);
+  const uint32_t t0 = millis();
+  const bool read = b && f.read(b, n) == n;
+  f.close();
+  if (!read) { free(b); return false; }
+  if (!p.parse(b, n, premAlloc) || p.dex != dex) { p.unload(); return false; }   // parse owns b
+  Serial.printf("premium %s: %lu KB, %lu ms\n", path, (unsigned long)(n / 1024), (unsigned long)(millis() - t0));
+  return true;
 }
 
 bool SdPortrait::load(int16_t dexNum, bool shiny) {

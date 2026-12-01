@@ -46,6 +46,7 @@
 #include "audio.h"
 #include "touchcal.h"
 #include "paint_game.h"
+#include "premium.h"
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
@@ -65,6 +66,10 @@ Pet pet;
 SdMon mon;          // sprite B/N (respaldo y minijuego si no hay PMD)
 PmdMon pmd;         // sprite PMD multi-accion (pantalla principal)
 PmdMon evoPmd;      // forma anterior, solo durante el parpadeo de evolucion
+// Smooth premium character (local /mons/qNNN.bin), drawn instead of the PMD
+// clips when present. pmd stays loaded: the companion decides in PMD terms.
+premium::Pack prem;
+premium::Director premDir;
 int16_t monFor = -2;
 bool monShinyFor = false;
 
@@ -818,10 +823,14 @@ void ensureMon() {
   monShinyFor = pet.shiny;
   mon.unload();
   pmd.unload();
+  prem.unload();
+  premDir = premium::Director();
   beh = {};
   if (pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
     pmd.load(pet.speciesId, pet.shiny);          // principal: PMD
     if (!pmd.loaded) mon.load(pet.speciesId, pet.shiny);  // respaldo: B/N
+    // premium art is drawn in the species' normal colours only
+    else if (!pet.shiny) loadPremium(prem, pet.speciesId);
   }
 }
 
@@ -4171,6 +4180,25 @@ static void btlSide(int tx, int ty, int sx, int sy, const Combatant &c, uint8_t 
   }
   if (flinching && !lunging) ox += ((hitLeft / 50) % 2) ? 5 : -5;
 
+  // The premium character fights in its own clips; it faces the foe (yours
+  // stands on the left, so it is mirrored). Vine Whip and the leaf burst take
+  // turns, fitted into the lunge like the PMD attack below.
+  if (prem.loaded && c.dex == prem.dex && !c.shiny && prem.has(premium::A_READY)) {
+    uint8_t act = premium::A_READY;
+    bool loop = true;
+    uint32_t t = now;
+    if (lunging) {
+      act = (((btlLungeUntil[who] / BTL_LUNGE_MS) & 1) && prem.has(premium::A_SPECIAL)) ? premium::A_SPECIAL : premium::A_ATTACK;
+      loop = false;
+      t = (BTL_LUNGE_MS - lungeLeft) * prem.totalMs(act) / BTL_LUNGE_MS;
+    } else if (flinching) {
+      act = premium::A_HURT;
+      loop = false;
+      t = BTL_HIT_MS - hitLeft;
+    }
+    prem.setNight(false);
+    if (premDraw(act, t, loop, who == 0, sx + 24 + ox, sy + 78 + oy)) return;
+  }
   // Real PMD playback when the sprite streamed: attack while lunging, hurt
   // while flinching, idle otherwise. `has()` guards every one, because not
   // every species ships every action -- falling through to idle, and to the
@@ -7550,7 +7578,8 @@ void emuWalkPilot(int x, bool right, uint32_t elapsed) {
 // out of every several, never flashes, and carries no text or alarm.
 void drawNeedCue(uint32_t now, uint8_t need, int cx, int ground) {
   int bw = 0, bh = 0;
-  if (!pmdActBox(pmd, PMD_IDLE, 5, bw, bh)) return;
+  if (prem.loaded) { bw = 140; bh = prem.acts[premium::A_IDLE].ay; }   // the bulb's top
+  else if (!pmdActBox(pmd, PMD_IDLE, 5, bw, bh)) return;
   const int top = ground - bh;
   if (need == companion::NEED_HUNGRY) {            // a berry it is thinking about
     const int ph = companion::cuePhase(now, 11000, 2600);
@@ -7591,6 +7620,62 @@ void drawNeedCue(uint32_t now, uint8_t need, int cx, int ground) {
       gfx->fillRect(x, y, 3, 3, C565(140, 110, 70));
     }
   }
+}
+
+#ifndef ARDUINO
+uint8_t emuLastPremAct = 0xFF;
+bool emuLastPremFlip = false;
+int emuLastPremX0 = 0, emuLastPremY0 = 0, emuLastPremW = 0, emuLastPremH = 0;
+#endif
+// One premium frame, its anchor on (cx, groundY). False if the pack turns out
+// damaged: it is dropped and the ordinary sprite takes over from then on.
+bool premDraw(uint8_t act, uint32_t t, bool loop, bool flip, int cx, int groundY) {
+  if (!prem.has(act)) act = premium::A_IDLE;
+  const uint8_t f = prem.frameAt(act, t, loop);
+  const uint8_t *img = prem.image(act, f);
+  if (!img) { prem.unload(); return false; }
+  const premium::ActInfo &a = prem.acts[act];
+  const int x0 = flip ? cx - (a.w - 1 - a.ax) : cx - a.ax;
+  const int y0 = groundY - a.ay;
+  premium::blit(gfx->getFramebuffer(), LCD_WIDTH, LCD_HEIGHT, img, a.w, a.h, x0, y0, flip, prem.shown, prem.alpha);
+#ifndef ARDUINO
+  emuLastPremAct = act; emuLastPremFlip = flip;
+  emuLastPremX0 = x0; emuLastPremY0 = y0; emuLastPremW = a.w; emuLastPremH = a.h;
+#endif
+  return true;
+}
+
+// The premium character on the home screen. The companion still decides what
+// happens (act, overlay, gesture); premium::Director picks the clip that shows
+// it, adding the transitions the PMD sprites never had.
+void drawPetPremium(uint32_t now, PetMood mood, bool calm, uint8_t need, uint8_t act) {
+  premium::In in;
+  in.now = now;
+  if (!calm) in.base = mood == MOOD_SLEEPING ? premium::B_SLEEP : premium::B_EAT;
+  else if (bathUntil && now < bathUntil) in.base = premium::B_BATH;
+  else if (act == PMD_WALKL || act == PMD_WALKR) in.base = premium::B_WALK;
+  in.walkDir = act == PMD_WALKR ? 1 : (act == PMD_WALKL ? -1 : 0);
+  if (calm && cmpOv.active(now)) {
+    in.shot = premium::reactionFor(cmpOv.cur.kind, cmpOv.petFlip);
+    in.shotKey = cmpOv.cur.t0 | 1u;
+  } else if (calm && beh.mode == 2) {
+    in.shot = premium::gestureFor(beh.act, beh.fx, need, beh.t0);
+    in.shotKey = beh.t0 | 1u;
+  }
+  in.sleepy = calm && need == companion::NEED_SLEEPY;
+  const premium::Out o = premDir.update(prem, in);
+  // The character is wider than the PMD sprite: the companion's floor range
+  // (150..325) maps proportionally onto 168..298, clear of the side buttons.
+  int px = 168 + (int)lroundf((beh.x - 150.0f) * (298 - 168) / (325 - 150));
+  if (px < 168) px = 168;
+  if (px > 298) px = 298;
+  prem.setNight(gNight);
+  if (!premDraw(o.act, o.t, o.loop, o.flip, px, PET_GROUND)) return;
+#ifndef ARDUINO
+  emuLastPetPx = px; emuLastPetPy = PET_GROUND; emuLastPetAct = act;
+#endif
+  if (calm && need != companion::NEED_NONE) drawNeedCue(now, need, px, PET_GROUND);
+  if (pet.showHeart()) drawMap(SPR_HEART, 32, px + (o.flip ? -4 : -60), PET_GROUND - 200, 2, false);
 }
 
 void drawPetPMD() {
@@ -7681,6 +7766,11 @@ void drawPetPMD() {
         offY += 2;                               // ...and sits a little low
       }
     }
+  }
+
+  if (prem.loaded) {
+    drawPetPremium(now, mood, calm, need, act);
+    if (prem.loaded) return;               // else the pack was damaged: draw the PMD clip
   }
 
   // Keep the whole sprite inside the round panel, whatever clip is playing.

@@ -106,3 +106,9 @@ Next: continue the emulator quality pass on the current local build, especially 
 - Local branch `codex/tamapoke-v324-development-candidate-2026-11-27`, on `705a82a`; changes in `pet.h/.cpp`, `companion.h`, `TamaPoke.ino`, `companion_test.cpp`, `companion_flow_test.cpp`. Evidence and limits: STATUS.md.
 - Full suite 52/52; pinned build exit 0. Not tested on hardware.
 - Stopped at the creative review checkpoint. Open: the reboot loophole (needs a save change, deferred) and judging NOD as the greeting on the device.
+
+## A3 Premium Bulbasaur — 2026-12-01
+
+- Local branch `codex/tamapoke-v324-development-candidate-2026-11-27` on top of `2797b89`. New: `premium.h`, `tools/premium/`, `premium_test`, `premium_flow_test`; edited `TamaPoke.ino`, `sdmon.cpp`, emulator stubs and clip recorder. Evidence and numbers: STATUS.md; decisions: `docs/tamapoke/PREMIUM_ARTWORK.md`.
+- To run it: copy `q001.bin` into the SD `/mons/` folder (emulator: `tools/sdcard/mons/`). The art source is local-only under `local-only/premium-bulbasaur/` (`build.py pack` rebuilds the pack from `rig.py` + `anims.py`).
+- Stopped at the creative review checkpoint. Open: judge the art on the real display; Bulbasaur evolutions; reusing the rig approach for Charmander, Squirtle and Pikachu; measuring SD load time and frame cost on hardware once hardware work is authorized.
