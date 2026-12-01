@@ -328,7 +328,8 @@ int main() {
   // ------------------------------------------------------------ every premium species present
   {
     int species = 0;
-    static const int ROSTER[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 172, 25, 26, 133, 134, 135, 136, 10, 11, 12, 16, 17, 18, 92, 93, 94, 147, 148, 149, 58, 59, 143 };
+    static const int ROSTER[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 172, 25, 26, 133, 134, 135, 136, 196, 197, 470, 471, 700,
+                                  10, 11, 12, 16, 17, 18, 92, 93, 94, 147, 148, 149, 58, 59, 143 };
     for (int dex : ROSTER) {
       if (!hasPack(dir, dex)) continue;
       species++;
@@ -398,10 +399,11 @@ int main() {
   {
     const int line[][2] = { { 1, 2 }, { 2, 3 }, { 4, 5 }, { 5, 6 }, { 7, 8 }, { 8, 9 }, { 172, 25 }, { 25, 26 }, { 133, 134 }, { 10, 11 }, { 11, 12 }, { 16, 17 }, { 17, 18 }, { 92, 93 }, { 93, 94 }, { 147, 148 }, { 148, 149 }, { 58, 59 } };
     for (auto &pr : line)
-    // Eevee branches at random among its eight forms (preferring one not yet in the
-    // Pokedex), so it is evolved repeatedly: every form it becomes is checked, premium
-    // or not, and the premium ones are covered as they come up.
-    for (int run = 0; run < (pr[0] == 133 ? 8 : 1); run++) {
+    // Eevee branches among its eight forms, preferring one not yet in the Pokedex. The
+    // test controls only the Pokedex (every other form already registered) so the real
+    // rule picks each form in turn -- all eight outcomes are checked, and the game's
+    // own choice logic and probabilities are untouched.
+    for (int run = 0; run < (pr[0] == 133 ? EEVEE_EVO_COUNT : 1); run++) {
       if (!hasPack(dir, pr[0]) || !hasPack(dir, pr[1])) continue;
       char m[200];
       pet.dbgHatchAs(pr[0], false); pet.ceremony = 0; calm(); reload(); runFor(300); calm();
@@ -412,9 +414,22 @@ int main() {
       CK(pet.canEvolveNow(), m);
       while (pet.hasLearnOffer()) pet.declineLearn();
       pet.newMedal = 0;
+      int want = pr[1];
+      if (pr[0] == 133) {
+        want = EEVEE_EVOS[run];
+        for (uint8_t i = 0; i < EEVEE_EVO_COUNT; i++) {
+          const int d = EEVEE_EVOS[i] - 1;
+          if (EEVEE_EVOS[i] == want) pet.dexReg[d >> 3] &= (uint8_t)~(1 << (d & 7));
+          else pet.dexReg[d >> 3] |= (uint8_t)(1 << (d & 7));
+        }
+      }
       startEvolution();
       step(30);
       const int to = pet.speciesId;
+      if (pr[0] == 133) {
+        snprintf(m, sizeof m, "Eevee outcome %d of %d: with the others already registered it becomes #%d (got #%d)", run + 1, EEVEE_EVO_COUNT, want, to);
+        CK(to == want, m);
+      }
       if (!hasPack(dir, to)) {                       // a branch with no premium art: the PMD sprite as before
         while (pet.evolving()) { pet.newMedal = 0; while (pet.hasLearnOffer()) pet.declineLearn(); step(40); }
         runFor(600);

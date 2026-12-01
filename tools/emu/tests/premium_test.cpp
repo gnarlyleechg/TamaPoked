@@ -351,7 +351,7 @@ int main() {
     {7, "Squirtle"}, {8, "Wartortle"}, {9, "Blastoise"}, {172, "Pichu"}, {25, "Pikachu"}, {26, "Raichu"},
     {133, "Eevee"}, {134, "Vaporeon"}, {135, "Jolteon"}, {136, "Flareon"}, {10, "Caterpie"}, {11, "Metapod"}, {12, "Butterfree"}, {16, "Pidgey"}, {17, "Pidgeotto"}, {18, "Pidgeot"},
     {92, "Gastly"}, {93, "Haunter"}, {94, "Gengar"}, {147, "Dratini"}, {148, "Dragonair"}, {149, "Dragonite"}, {58, "Growlithe"}, {59, "Arcanine"},
-    {143, "Snorlax"} };
+    {143, "Snorlax"}, {196, "Espeon"}, {197, "Umbreon"}, {470, "Leafeon"}, {471, "Glaceon"}, {700, "Sylveon"} };
   for (const auto &R : ROSTER) {
     const int dex = R.dex;
     const char *const name = R.name;

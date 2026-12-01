@@ -86,11 +86,11 @@ constexpr Profile PROFILE_SLEEPY    = { ARCH_SLEEPY,     8, 22, 5000, 11000, 500
 // else keeps the original feel (ARCH_DEFAULT).
 inline uint8_t archetypeFor(int16_t dex) {
   switch (dex) {
-    case 1: case 2: case 3: case 134: case 12: case 16: case 148: return ARCH_GENTLE;   // Bulbasaur line, Vaporeon, Butterfree, Pidgey, Dragonair
+    case 1: case 2: case 3: case 134: case 12: case 16: case 148: case 470: case 700: return ARCH_GENTLE;  // + Leafeon, Sylveon
     case 4: case 25: case 135: case 58: return ARCH_ENERGETIC;             // Charmander, Pikachu, Jolteon, Growlithe
     case 7: case 172: case 136: case 92: case 93: case 94: case 149: return ARCH_PLAYFUL;  // Squirtle, Pichu, Flareon, Gastly line, Dragonite
-    case 133: case 10: case 147: return ARCH_CURIOUS;                       // Eevee, Caterpie, Dratini
-    case 5: case 6: case 8: case 9: case 26: case 17: case 18: case 59: return ARCH_CONFIDENT;  // + Pidgeotto, Pidgeot, Arcanine
+    case 133: case 10: case 147: case 196: return ARCH_CURIOUS;             // Eevee, Caterpie, Dratini, Espeon
+    case 5: case 6: case 8: case 9: case 26: case 17: case 18: case 59: case 197: case 471: return ARCH_CONFIDENT;  // + Umbreon, Glaceon
     case 11: case 143: return ARCH_SLEEPY;                                  // Metapod, Snorlax
     default: return ARCH_DEFAULT;
   }
