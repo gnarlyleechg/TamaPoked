@@ -112,3 +112,8 @@ Next: continue the emulator quality pass on the current local build, especially 
 - Local branch `codex/tamapoke-v324-development-candidate-2026-11-27` on top of `2797b89`. New: `premium.h`, `tools/premium/`, `premium_test`, `premium_flow_test`; edited `TamaPoke.ino`, `sdmon.cpp`, emulator stubs and clip recorder. Evidence and numbers: STATUS.md; decisions: `docs/tamapoke/PREMIUM_ARTWORK.md`.
 - To run it: copy `q001.bin` into the SD `/mons/` folder (emulator: `tools/sdcard/mons/`). The art source is local-only under `local-only/premium-bulbasaur/` (`build.py pack` rebuilds the pack from `rig.py` + `anims.py`).
 - Stopped at the creative review checkpoint. Open: judge the art on the real display; Bulbasaur evolutions; reusing the rig approach for Charmander, Squirtle and Pikachu; measuring SD load time and frame cost on hardware once hardware work is authorized.
+
+## A3.1 Premium Bulbasaur refinement — 2026-12-01
+
+- Local branch `codex/tamapoke-v324-development-candidate-2026-11-27`, on top of A3 (`682b1bf`; tag `a3-premium-bulbasaur`). Source: `local-only/premium-bulbasaur/` (`rig.py` + `brush.py` + `anims.py`; `build.py pack` regenerates `q001.bin`; `a3_checkpoint/` holds the previous art). Committed: `premium.h` (walk pace constants, `Director::holding()`), `TamaPoke.ino` (header text edge, bath bubbles, walk pace), tests, packer tolerance knob.
+- Stopped at the creative review checkpoint: Ivysaur, Venusaur and other species are not started. Open: judge the refined art on the real display; PSRAM headroom check; decide whether the vector approach is the production standard or whether hand-painted key art is wanted for the remaining species.

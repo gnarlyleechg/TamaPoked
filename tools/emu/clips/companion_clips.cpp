@@ -73,7 +73,7 @@ static void calm() {
 static void mark() { if (eventFrame < 0) eventFrame = frameNo; }
 
 static void prepare() {
-  emuSetSpriteDir(SPRITE_DIR);
+  emuSetSpriteDir(getenv("SPRITES") ? getenv("SPRITES") : SPRITE_DIR);   // SPRITES=<dir> records another pack (A3 vs A3.1)
   emuSetCaptureTime(T);
   setup(); for (int i = 0; i < 4; i++) loop();
   if (pet.awaitingStarter()) pet.chooseStarter(1);
@@ -241,7 +241,7 @@ int main(int argc, char **argv) {
   }
   if (!strcmp(name, "bootaway")) {                       // a saved game, powered on after 2 hours off
     T = 10000000;                                        // the host RTC counts seconds since start: 10000 s
-    emuSetSpriteDir(SPRITE_DIR); emuSetCaptureTime(T);
+    emuSetSpriteDir(getenv("SPRITES") ? getenv("SPRITES") : SPRITE_DIR); emuSetCaptureTime(T);
     loadNvs(getenv("SEED") ? getenv("SEED") : "away.nvs");
     setup();
   } else prepare();

@@ -200,6 +200,59 @@ int main() {
     runFor(3000); calm();
   }
 
+  // ------------------------------------------------------------ A3.1: pace, legibility, bath visibility
+  {
+    // the body advances exactly as fast as the planted feet travel back
+    calm(); cmpOv.cancel(); runFor(1500); calm();
+    emuWalkPilot(165, true, 0);
+    bool steady = false;
+    for (int i = 0; i < 80 && !steady; i++) { step(50); calm(); if (emuLastPremAct == premium::A_WALK) steady = true; }
+    CK(steady, "(setup) it is walking at full stride");
+    const float x0 = emuBehX(); const uint32_t t0 = T;
+    for (int i = 0; i < 24; i++) { step(50); calm(); }
+    const float perMs = (emuBehX() - x0) / (float)(T - t0);
+    const float want = premium::WALK_PX_PER_LOOP / premium::FLOOR_PX_PER_BEH / (float)prem.totalMs(premium::A_WALK);
+    printf("      walk speed %.4f vs %.4f beh units per ms\n", perMs, want);
+    CK(perMs > want * 0.95f && perMs < want * 1.05f, "the body travels at the speed the walk clip's planted feet move: no skating");
+    emuWalkPilot(200, true, 0);                 // an about-face leaves the facing it had and turns
+    float held = 0; bool sawTurn = false;
+    for (int i = 0; i < 40; i++) {
+      const float xb = emuBehX(); step(25); calm();
+      if (emuLastPremAct == premium::A_TURN || emuLastPremAct == premium::A_WALKSTART) { sawTurn = true; held += emuBehX() - xb; }
+    }
+    CK(!sawTurn || held < 1.0f, "while it turns or steps off, the body stays put (feet planted)");
+    runFor(3000); calm();
+
+    // the species name and status line are legible on the day room
+    {
+      calm(); cmpOv.cancel(); pet.dbgSetSeen(13UL * 3600); runFor(600); calm();   // midday, so the day room and day text
+      const uint16_t edge = (uint16_t)(((22 >> 3) << 11) | ((28 >> 2) << 5) | (44 >> 3));
+      const uint16_t *fb = gfx->buffer();
+      long dark = 0;
+      for (int y = 40; y < 100; y++) for (int x = 60; x < 406; x++) if (fb[y * 466 + x] == edge) dark++;
+      CK(dark > 400, "the day-time name and status text carry a dark edge, so they read against the painted room");
+    }
+
+    // a bath no longer buries the creature in opaque foam
+    {
+      auto whitePx = [&]() { long n = 0; const uint16_t *fb = gfx->buffer(); for (int y = 150; y < 320; y++) for (int x = 120; x < 350; x++) if (fb[y * 466 + x] == 0xFFFF) n++; return n; };
+      calm(); cmpOv.cancel(); runFor(800); calm();
+      pet.hygiene = 30; startBath();
+      long premWhite = 0;
+      for (int i = 0; i < 30; i++) { step(50); const long n = whitePx(); if (n > premWhite) premWhite = n; }
+      runFor(3000); calm();
+      g_emuFailPremiumAlloc = true; reload(); calm(); runFor(500); calm();
+      pet.hygiene = 30; startBath();
+      long pmdWhite = 0;
+      for (int i = 0; i < 30; i++) { step(50); const long n = whitePx(); if (n > pmdWhite) pmdWhite = n; }
+      runFor(3000); calm();
+      g_emuFailPremiumAlloc = false; reload();
+      printf("      peak white foam pixels over the creature: premium %ld, pixel sprite %ld\n", premWhite, pmdWhite);
+      CK(prem.loaded, "(setup) premium is back after the comparison");
+      CK(premWhite * 100 < pmdWhite * 45, "premium bath bubbles are see-through: far less of the creature is covered than by the old foam");
+    }
+  }
+
   // ------------------------------------------------------------ battle
   {
     calm(); runFor(500);

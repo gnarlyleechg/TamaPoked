@@ -77,3 +77,48 @@ Premium art is drawn in normal colours only; it follows the room's day/night.
 
 See STATUS.md for measured sizes and the verification record, and the review
 package for the animation catalogue.
+
+## A3.1 — artistic refinement of the master Bulbasaur
+
+The A3 art (tag `a3-premium-bulbasaur`, commit `682b1bf`) was accepted as engineering but not
+as the production standard. A critical look at it at 3x showed exactly what the review said:
+a squashed-oval head, generic round eyes, geometric ovals for markings, pillar legs, a flat
+leaf-like bulb with three creases, one outline weight everywhere. Nudging those shapes would
+have been minor geometric adjustment, so the *drawing layer* was rebuilt while keeping the
+`Pose` / `svg()` interface, the 39 clip ids, TPK3 and the renderer untouched.
+
+What changed in the drawing (all of it in `rig.py` + the new `brush.py`, local-only):
+
+- **Brush outlines.** Every contour is a bezier path rendered as a true variable-width ring:
+  thinner toward the light, heavier in shadow, a hand-drawn wobble, and fading to nothing where
+  a part grows out of another (legs from the body, the haunch from the back). Creases, lids and
+  mouth lines are tapered strokes.
+- **Anatomy.** A flatter, wider head with a brow plane, cheeks, a muzzle and a jaw; canonical
+  slanted almond eyes (outer corner raised, heavy upper lid, no lashes); irregular seeded skin
+  markings of varied size; thicker legs that blend into the body; a rounded lobed bulb with a
+  tip cap, creases that fan out, base folds and faint veins.
+- **Shading.** Gradients, reflected light along the shadow edge, core shadows, brow and jaw
+  shadows, highlights, a lighter belly, tint in the shadows.
+- **Floor contact.** A wide soft shadow, a tight dark one under the body and a small dark pad
+  under each foot that lightens as the foot lifts.
+- **New pose controls**: `lie` (a real lying posture), `face_turn` (the face turns within the
+  head), `xscale` (the body pivots).
+
+Candidates (same anatomy, three design directions), compared enlarged and at game scale in the
+room: **K1** canon anime — slanted almond eyes, strong brush variation; **K2** soft painterly —
+bigger rounder eyes, thin colored outline; **K3** sturdy game-art — heavy outline, small fierce
+eyes, chunkier legs. **K1 was selected**: the most canonical eyes and brow, the best outline
+modulation, and it stays crisp against the busy room at 466 px where K2's thin outline softens;
+K3 reads sharpest but the small angry eyes and heavy head are less friendly for a child.
+
+Animation work: the sleeping posture (belly down, paws forward, head resting on them; the
+standing legs fold flat into the floor as it lies down); a real gait (planted feet travel back
+at exactly the ground speed and the firmware now takes the walk pace from the premium clip, so
+there is no skating, and the body holds still through turns, starts and stops); a turn where the
+head leads, the body pivots with a squash and the facing flips at the narrowest point; larger,
+more expressive glances and a look-around; the eating vine, which grows from the base of the
+bulb over the shoulder to the berry.
+
+Firmware polish: the day-time name and status text have a dark edge so they read against the
+painted room; the bath's opaque foam blobs are replaced, when the premium character is on
+screen, by small see-through bubbles (the creature stays visible).

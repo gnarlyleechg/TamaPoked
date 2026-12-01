@@ -7082,16 +7082,29 @@ void drawBattery() {
   }
 }
 
+// Text that stays legible on the painted rooms: a dark edge around light letters.
+static void printEdged(const char *s, int x, int y, uint16_t fill, uint16_t edge, int w) {
+  gfx->setTextColor(edge);
+  for (int dy = -w; dy <= w; dy++)
+    for (int dx = -w; dx <= w; dx++) {
+      if (!dx && !dy) continue;
+      gfx->setCursor(x + dx, y + dy);
+      gfx->print(s);
+    }
+  gfx->setTextColor(fill);
+  gfx->setCursor(x, y);
+  gfx->print(s);
+}
+
 void drawHeader(const char *name, uint16_t nameColor, const char *msg) {
   drawBattery();
-  gfx->setTextColor(nameColor);
+  const uint16_t edge = gNight ? C565(0, 0, 8) : C565(22, 28, 44);
+  // the species colour, lightened so it holds up against the room, on a dark edge
+  const uint16_t fill = gNight ? nameColor : lerp565(nameColor, UI_WHITE, 5, 8);
   gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(name) * 9, 52);
-  gfx->print(name);
-  gfx->setTextColor(inkColor());
+  printEdged(name, CX - strlen(name) * 9, 52, fill, edge, 2);
   gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(msg) * 6, 90);
-  gfx->print(msg);
+  printEdged(msg, CX - strlen(msg) * 6, 90, UI_WHITE, edge, 1);
 }
 
 // animacion de la ceremonia (10s): despedida = reverencia con corazones y se
@@ -7390,6 +7403,15 @@ void drawBath() {
     for (auto &b : bubbles) {
       int bx = b.x + (int)(sinf(t + b.ph) * 6);
       int by = b.y - (int)((3000 - left) / 90);
+      if (prem.loaded) {
+        // The premium character shows through: small see-through soap bubbles,
+        // a rim and a glint each, instead of opaque foam blobs hiding it.
+        const int r = 4 + b.r / 3;
+        gfx->drawCircle(bx, by, r, UI_WHITE);
+        gfx->drawCircle(bx, by, r - 1, 0xBF7F);
+        gfx->fillCircle(bx - r / 3, by - r / 3, r / 4 > 0 ? r / 4 : 1, UI_WHITE);
+        continue;
+      }
       gfx->fillCircle(bx, by, b.r, UI_WHITE);
       gfx->drawCircle(bx, by, b.r, 0x7E3D);
       gfx->fillCircle(bx - b.r / 3, by - b.r / 3, b.r / 4, UI_BG_DAY);
@@ -7737,8 +7759,15 @@ void drawPetPMD() {
         // Pause through a hidden screen or a long stall rather than jumping.
         const uint32_t delta = sinceFrame > 250 ? 0 : sinceFrame;
         if (pmd.has(walk)) {
-          // One loop covers a fixed stretch of floor at the authored cadence.
-          const float step = 44.0f * delta / pmdActTotalMs(pmd.acts[walk]);
+          // One loop covers a fixed stretch of floor at the authored cadence. The
+          // premium walk has its own stride, and stands still through its turns,
+          // starts and stops so planted feet never skate.
+          float step;
+          if (prem.loaded && prem.has(premium::A_WALK))
+            step = premDir.holding() ? 0.0f
+                 : premium::WALK_PX_PER_LOOP / premium::FLOOR_PX_PER_BEH * delta / prem.totalMs(premium::A_WALK);
+          else
+            step = 44.0f * delta / pmdActTotalMs(pmd.acts[walk]);
           if (step < fabsf(distance)) {
             beh.x += distance > 0 ? step : -step;
             beh.lastWalkFrame = now;

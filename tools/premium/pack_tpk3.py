@@ -10,6 +10,7 @@ All frames of one act must share one canvas size; `anchor` is the canvas
 pixel that the firmware places on (x, ground). Identical frames (same image
 object or same pixels) are stored once.
 """
+import os
 import struct
 from PIL import Image
 
@@ -300,7 +301,9 @@ def fnv1a(data):
     return h
 
 
-def pack(acts, dex, out, tol=(1, 2, 1)):
+def pack(acts, dex, out, tol=None):
+    if tol is None:
+        tol = tuple(int(x) for x in os.environ.get("TPK3_TOL", "1,2,1").split(","))
     # distinct images, by pixel content
     uniq, uniq_key = [], {}
     for a in acts:

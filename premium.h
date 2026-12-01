@@ -41,6 +41,14 @@ enum Act : uint8_t {
 
 static const uint32_t MAX_FILE = 6UL * 1024 * 1024;
 
+// Walking without sliding: the walk clip (act A_WALK, two cycles per loop) plants
+// each foot and drags it back along the body at exactly the ground speed when the
+// body advances WALK_PX_PER_LOOP screen pixels per loop (2 cycles x 45 design
+// units x 0.56 px per unit). Keep it in step with STRIDE_UNITS in the art source.
+// The floor range the companion walks (150..325) is drawn at 168..298.
+static const float WALK_PX_PER_LOOP = 50.4f;
+static const float FLOOR_PX_PER_BEH = 130.0f / 175.0f;
+
 static inline uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 static inline uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
 
@@ -359,6 +367,10 @@ struct Director {
   uint8_t shot = A_NONE;
   uint32_t shotT0 = 0, shotKey = 0;
   bool primed = false;
+
+  // True while a transition that has its feet planted is playing: the body must
+  // not travel across the floor then, or the feet would skate.
+  bool holding() const { return tr == A_TURN || tr == A_WALKSTART || tr == A_WALKSTOP; }
 
   void startTr(const Pack &p, uint8_t a, uint32_t now, uint8_t next = A_NONE) {
     if (!p.has(a)) { tr = A_NONE; return; }

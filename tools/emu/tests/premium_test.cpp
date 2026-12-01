@@ -244,10 +244,12 @@ int main() {
     CK(o.act == A_WALK, "then walks");
     in.walkDir = 1; in.now = 11000; o = d.update(p, in);
     CK(o.act == A_TURN && !o.flip, "reversing: it turns round first");
+    CK(d.holding(), "and the body holds still while it does (feet planted)");
     in.now = 11250; o = d.update(p, in);
     CK(o.act == A_TURN && o.flip, "and faces the new way from the middle of the turn");
     in.now = 11450; o = d.update(p, in);
     CK(o.act == A_WALK && o.flip, "then walks the new way");
+    CK(!d.holding(), "and the body travels again");
     in.base = B_IDLE; in.walkDir = 0; in.now = 12000; o = d.update(p, in);
     CK(o.act == A_WALKSTOP && o.flip, "stopping: it plants its feet, still facing the way it went");
     in.now = 12450; o = d.update(p, in);
