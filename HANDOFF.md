@@ -129,3 +129,27 @@ Next: continue the emulator quality pass on the current local build, especially 
 - Never develop in `~/.codex/worktrees` again. Game: `C:\Users\Justin.LaBove\Development\TamaPoked-A32` (git worktree of `Development\TamaPoked`, branch `claude/tamapoke-a32-kanto-2026-12-01`). Restricted art: `C:\Users\Justin.LaBove\Development\TamaPoke-PrivateArt` (local git, never pushed) — read its `LEDGER.md` first.
 - WSL commands (from the art repo): `bash premium-kanto/k.sh <species> master|grid|preview|pack`, `bash premium-kanto/kpack.sh <species...>` (build + install into `tools/sdcard/mons`), `bash tests.sh [filter]`, `bash tools/krecord.sh <dex...>`, `bash tools/pinned_build.sh`, `bash backup.sh <label>` (run at every checkpoint).
 - A new species = one module in `premium-kanto/` on `quad.py` (four legs) or `biped.py` (two legs) plus a family effects file; add its dex to the ROSTER lists in `premium_test.cpp` and `premium_flow_test.cpp`.
+
+## Gameplay expansion — 2026-12-01 (evening)
+
+The roster is fixed at 36 premium species for the first release. Adding Pokémon is deferred, but the pipeline
+above is unchanged.
+
+**Gameplay modules (pure rules, host-tested):**
+- `explore.h` — destinations, spots, finds and trips.
+- `gifts.h` — daily gift, 24 treasures, favourite activity per archetype.
+
+**Where it lives in `TamaPoke.ino`:**
+- Explore is `actState` 4.
+- `exploreMusicSync()` runs from `loop()`.
+- `btlSyncFoePremium()` loads the premium foe only when free PSRAM passes the check.
+- The gift box is drawn after the droppings.
+- `drawTrainBuddy()` draws the companion in the three training games.
+
+**Music:** `tools/gen_explore_music.py` writes `music_explore.h` (an original tune). `MUS_EXPLORE` selects it
+in `audio.cpp`.
+
+**Saves:** new keys `gday` (gift day) and `trsr` (treasure bits), both in `save.cpp` `SAVE_FIELDS`.
+
+**Tests:** `explore_test`, `battle_visual_test`, `gifts_test` and `training_visual_test`, each with an optional
+screenshot directory. Use `bash tools/shots.sh <test> <ENV>` in the art repo.
