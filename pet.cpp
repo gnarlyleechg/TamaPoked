@@ -200,7 +200,10 @@ void Pet::tick() {
 
   fullness = clamp100(fullness - 1);  // kids build: hunger drains at half speed
   energy = clamp100(energy - 1);
-  if (fullness > 40 && poops < 3 && random(100) < 15) { poops++; sfxPlay(SFX_FART); }
+  // A8 balance: 15 %/min made hygiene the first need to turn red (~23 min with
+  // no care, three times sooner than hunger) -- cleaning dominated play. 10 %
+  // keeps the mess part of the routine and lets hygiene last ~30-35 min.
+  if (fullness > 40 && poops < 3 && random(100) < 10) { poops++; sfxPlay(SFX_FART); }
 
   hygiene = clamp100(hygiene - 1 - 2 * poops);  // kids build: gentler mess penalty
   // el sobrepeso da pereza: la energia cae el doble

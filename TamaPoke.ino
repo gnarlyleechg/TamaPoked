@@ -255,6 +255,7 @@ uint8_t treasurePick = 9;     // 9 = nothing opened yet
 uint8_t treasureLoot[3] = {0, 0, 0};
 char actMsg[34] = "";
 uint8_t penShots = 0, penGoals = 0, penPhase = 0, penGoalie = 1, penZone = 1;  // penalty kicks (state 3)
+uint32_t penShotAt = 0;       // when the last kick was taken (the companion's kick animation)
 int16_t penKickX = 0;
 uint8_t penRes[5] = {0, 0, 0, 0, 0};   // 1 = goal, 0 = saved, per kick
 bool chessOpen = false;       // chess vs the board (menu row)
@@ -3682,14 +3683,22 @@ void drawCelebration() {
   }
   // A new hatch clears the medal ID while a previous banner can still be timed.
   if (!l1 || !l2) return;
-  gfx->fillRoundRect(73, 150, 320, 96, 16, UI_BAR_WARN);
-  gfx->drawRoundRect(73, 150, 320, 96, 16, UI_EDGE);
-  gfx->setTextColor(UI_INK);
+  // A8 reward notice: a paper card with a gold medal at its side, the title in
+  // the warm accent -- a prize, not a warning box
+  uiCard(73, 150, 320, 96, 18);
+  const int mx = 122, my = 198;
+  gfx->fillTriangle(mx - 14, my + 8, mx - 4, my + 8, mx - 16, my + 40, UI_RED);       // ribbon tails
+  gfx->fillTriangle(mx + 14, my + 8, mx + 4, my + 8, mx + 16, my + 40, UI_BLUE);
+  gfx->fillCircle(mx, my, 26, UI_GOLD);
+  gfx->drawCircle(mx, my, 26, UI_EDGE); gfx->drawCircle(mx, my, 20, C565(255, 230, 150));
+  starAt(mx, my, 6, 15, C565(255, 246, 214), -1.5708f);
+  gfx->setTextColor(UI_ACCENT);
   gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(l1) * 9, 176);
+  gfx->setCursor(162, 168);
   gfx->print(l1);
+  gfx->setTextColor(UI_TEXT);
   gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(l2) * 6, 212);
+  gfx->setCursor(162, 206);
   gfx->print(l2);
 }
 
@@ -6667,8 +6676,20 @@ static void drawPenaltyScene() {
     gfx->drawFastHLine(penKickX - 14, gt + 40, 28, 0xF800); gfx->drawFastVLine(penKickX, gt + 26, 28, 0xF800);
   }
   for (int i = 0; i < 5; i++) {                                                       // five score pips
-    uint16_t c = i < penShots ? (penRes[i] ? 0x07E0 : 0xF800) : C565(200, 200, 200);
-    gfx->fillCircle(CX - 48 + i * 24, T + H - 14, 8, c); gfx->drawCircle(CX - 48 + i * 24, T + H - 14, 8, UI_INK);
+    uint16_t c = i < penShots ? (penRes[i] ? UI_GREEN : UI_RED) : C565(200, 200, 200);
+    gfx->fillCircle(CX - 48 + i * 24, T + H - 14, 8, c); gfx->drawCircle(CX - 48 + i * 24, T + H - 14, 8, UI_EDGE);
+  }
+  // A8: the companion takes the kicks -- ready while you aim, kicks on the
+  // shot, cheers a goal, flinches at a save, celebrates a good round
+  {
+    const uint32_t since = now - penShotAt;
+    uint8_t act = premium::A_READY; uint32_t t = now; bool loop = true;
+    if (penShotAt && since < 520) { act = premium::A_ATTACK; t = since; loop = false; }
+    else if (penPhase == 1 && penShots > 0) {
+      act = penRes[penShots - 1] ? premium::A_VICTORY : premium::A_HURT; t = since - 520; loop = act == premium::A_VICTORY;
+    } else if (penShots >= 5 && penGoals >= 3) act = premium::A_VICTORY;
+    uiShadow(CX - 110, T + 216, 34, 6, 7);
+    drawTrainBuddy(act, t, loop, CX - 110, T + 216);
   }
 }
 
@@ -6848,7 +6869,7 @@ uint8_t expShelfPick = 0xFF;
 // A8: each of the 24 keepsakes is a little drawing of what it is called
 // (gifts.h names), sitting on its place's shelf. Not-yet-found ones are a
 // faint outline, so the collection shows what is still out there.
-static void starAt(int x, int y, int r0, int r1, uint16_t c, float rot = -1.5708f) {
+void starAt(int x, int y, int r0, int r1, uint16_t c, float rot) {
   for (int k = 0; k < 5; k++) {
     const float a = rot + k * 1.2566f;
     const int ox = x + (int)(cosf(a) * r1), oy = y + (int)(sinf(a) * r1);
@@ -6891,7 +6912,7 @@ static void drawTreasureIcon(uint8_t t, int x, int y, bool found) {
       gfx->fillCircle(x, y + 2, 12, C565(250, 190, 190)); gfx->fillRect(x - 13, y + 3, 27, 12, 0);
       gfx->fillRoundRect(x - 4, y + 2, 8, 8, 2, C565(236, 160, 160));
       for (int k = -2; k <= 2; k++) gfx->drawLine(x, y + 4, x + k * 5, y - 8 + abs(k) * 2, C565(210, 130, 130)); break;
-    case 5:  starAt(x, y, 5, 13, C565(250, 130, 70)); gfx->fillCircle(x, y, 3, C565(255, 190, 130)); break;   // starfish
+    case 5:  starAt(x, y, 5, 13, C565(250, 130, 70), -1.5708f); gfx->fillCircle(x, y, 3, C565(255, 190, 130)); break;   // starfish
     case 6:  // sea glass
       gfx->fillRoundRect(x - 10, y - 8, 20, 17, 7, C565(110, 210, 190)); gfx->fillRoundRect(x - 6, y - 5, 7, 4, 2, C565(210, 250, 240)); break;
     case 7:  // pearl in its shell
@@ -7041,7 +7062,7 @@ static void drawExploreSpot(uint8_t kind, uint8_t biome, int x, int y, bool used
       case 1:   // a tide rock with a starfish
         gfx->fillRoundRect(x - 26, y - 24, 52, 26, 12, C(C565(170, 160, 140)));
         gfx->fillRoundRect(x - 18, y - 20, 20, 6, 3, C(C565(210, 200, 180)));
-        if (!used) starAt(x + 12, y - 10, 3, 8, C565(250, 130, 70));
+        if (!used) starAt(x + 12, y - 10, 3, 8, C565(250, 130, 70), -1.5708f);
         break;
       case 2:   // a mossy stump
         gfx->fillRoundRect(x - 20, y - 30, 40, 32, 6, C(C565(130, 90, 56)));
@@ -7362,6 +7383,7 @@ void actTap(int16_t x, int16_t y) {
     penRes[penShots] = (penZone != penGoalie) ? 1 : 0;
     penShots++;
     penPhase = 1;
+    penShotAt = millis();
     if (penZone != penGoalie) { penGoals++; snprintf(actMsg, sizeof(actMsg), "GOAL!"); sfxPlay(SFX_ARROW); }
     else { snprintf(actMsg, sizeof(actMsg), "saved!"); sfxPlay(SFX_SAD); }
     if (penShots >= 5) actPay((uint8_t)(penGoals * 2));      // 2 coins a goal, within the daily cap

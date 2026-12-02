@@ -8,6 +8,7 @@
 #include "Arduino_GFX_Library.h"
 #include "Preferences.h"
 #include "pet.h"
+#include "explore.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -25,6 +26,7 @@ extern bool menuOpen, cardOpen, partyOpen, gymOpen, gymPick, galleryOpen, galler
             actOpen, trainOpen, playerOpen, battleOpen, clockOpen;
 extern uint8_t cardPage, actState, expPhase, chessState;
 extern uint32_t feedMenuUntil, confirmUntil;
+extern explore::Trip expTrip;
 void emuSetSpriteDir(const char *);
 void emuSetCaptureTime(uint32_t);
 static uint32_t T = 500000;
@@ -92,6 +94,23 @@ int main() {
   clockOpen = true; shot("17_clock"); closeAll();
   startBattle(19, 5); tick(30); shot("18_battle"); closeAll();
   tick(3);
+  // every exploration biome, by day, and one by night
+  for (uint8_t b = 0; b < 6; b++) {
+    expTrip.begin(b, 1000 + b); actOpen = true; actState = 4; expPhase = 1;
+    char n[32]; snprintf(n, sizeof n, "19_explore_biome%d", b); shot(n);
+  }
+  pet.lastSeenEpoch = 1767225600UL + 22 * 3600; expTrip.begin(2, 77); shot("19_explore_night"); closeAll();
+  pet.lastSeenEpoch = 1767225600UL + 11 * 3600;
+  // the refined species at real game scale, at home
+  const int16_t GALLERY[] = { 6, 9, 59, 58, 16, 17, 18, 149, 196, 197, 470, 471, 700, 143 };
+  for (int16_t d : GALLERY) {
+    pet.dbgHatchAs(d, false); while (pet.hasLearnOffer()) pet.declineLearn();
+    pet.ceremony = 0; pet.sleeping = false; tick(12);
+    pet.newMedal = 0; tick(2);                       // the "top form" medal banner would hide them
+    char n[32]; snprintf(n, sizeof n, "20_home_%03d", d); shot(n);
+    if (d == 6) { pet.newMedal = 1; tick(2); shot("20_medal_banner"); pet.newMedal = 0; }
+  }
+  pet.sleeping = true; tick(20); shot("21_snorlax_asleep"); pet.sleeping = false;
   (void)corners;   // full-width fills reach the corners the round panel never shows: informational only
   {
     // the smooth font blends edges: a title in size 2+ leaves part-tone pixels
