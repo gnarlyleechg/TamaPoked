@@ -196,10 +196,61 @@ char partyBannerName[14] = "";
 #define PARTY_GRID_Y 88
 
 bool clockOpen = false;       // pantalla de ajuste de hora (deslizar abajo)
-static TouchCalibration touchCalibration;
+// ---- touch calibration (touchcal.h; A9: verify step, first-start offer, recovery) ----
+// Stored on its own in the "tkids" preferences as "touchcal", separate from the
+// companion's save, so it survives restarts, firmware updates that keep NVS,
+// and a new game. The previous valid mapping stays in force until a new one is
+// both fitted AND kept on the verification screen.
+TouchCalibration touchCalibration;            // what taps are corrected with right now
+static TouchCalibration touchCalPrev;         // restored if the run is cancelled
 static CalTouchPoint touchSamples[5];
-static bool touchCalOpen = false, touchCalRetry = false;
-static uint8_t touchCalStep = 0;
+bool touchCalOpen = false;                    // showing the five targets
+bool touchCalVerify = false;                  // the "tap around to test it" screen
+bool touchCalAsk = false;                     // first-start offer (no calibration stored yet)
+static bool gTouchCalOffer = false;           // set at boot: no calibration and never asked
+uint64_t gFrameUsSum = 0; uint32_t gFrameN = 0, gFrameUsMax = 0;   // HEALTH: frame draw time
+static bool touchCalRetry = false;
+uint8_t touchCalStep = 0;
+static uint32_t touchCalLastTap = 0;
+static CalTouchPoint touchCalMarks[6];        // where the last taps landed (verify screen)
+static uint8_t touchCalMarkN = 0;
+static char touchCalToast[28] = "";
+static uint32_t touchCalToastUntil = 0;
+#define TC_BTN_Y 316
+#define TC_BTN_H 46
+#define TC_BTN_W 96
+static const int TC_BTN_X[3] = { 77, 185, 293 };   // KEEP, AGAIN, FACTORY (inside the circle at that height)
+
+static bool touchCalWrite(const TouchCalibration *c) {   // c == nullptr: back to factory (key removed)
+  Preferences prefs;
+  if (!prefs.begin("tkids", false)) return false;
+  bool ok = c ? prefs.putBytes("touchcal", c, sizeof(*c)) == sizeof(*c) : (prefs.isKey("touchcal") ? prefs.remove("touchcal") : true);
+  if (!prefs.isKey("tcask")) prefs.putUChar("tcask", 1);   // asked once, never again
+  prefs.end();
+  return ok;
+}
+extern char giftMsg[40];
+extern uint32_t giftMsgUntil;
+static void touchCalSay(const char *s) {        // shown in Settings, and on the home status line
+  snprintf(touchCalToast, sizeof(touchCalToast), "%s", s); touchCalToastUntil = millis() + 2500;
+  snprintf(giftMsg, sizeof(giftMsg), "%s", s); giftMsgUntil = millis() + 2500;
+}
+void touchCalStart() {
+  touchCalPrev = touchCalibration;
+  touchCalibration = TouchCalibration();       // targets are read raw, against factory mapping
+  touchCalOpen = true; touchCalVerify = false; touchCalAsk = false;
+  touchCalStep = 0; touchCalRetry = false; touchCalLastTap = 0; touchCalMarkN = 0;
+}
+void touchCalCancel() {                        // BOOT: nothing changes
+  touchCalibration = touchCalPrev;
+  touchCalOpen = touchCalVerify = false;
+}
+void touchCalFactory() {                       // recovery: always reachable (BOOT held 5 s, or FACTORY)
+  touchCalibration = TouchCalibration(); touchCalPrev = touchCalibration;
+  touchCalOpen = touchCalVerify = false;
+  touchCalWrite(nullptr);
+  touchCalSay(T(S_TC_RESET));
+}
 void drawSideButtons();
 bool sideButtonTap(int16_t x, int16_t y);
 void renderAct();
@@ -762,9 +813,12 @@ void setup() {
     if (bp.begin("tkids", true)) {
       uint8_t b = bp.getUChar("bright", 4);
       gBrightLvl = (b >= 1 && b <= 5) ? b : 4;
+      // a missing, short or implausible record is ignored: factory mapping
       TouchCalibration saved;
-      if (bp.getBytes("touchcal", &saved, sizeof(saved)) == sizeof(saved) && saved.valid())
-        touchCalibration = saved;
+      const bool haveCal = bp.getBytes("touchcal", &saved, sizeof(saved)) == sizeof(saved) && saved.valid();
+      touchCalibration = haveCal ? saved : TouchCalibration();
+      touchCalPrev = touchCalibration;
+      gTouchCalOffer = !haveCal && !bp.isKey("tcask");   // offered once, on a first start (see below)
       bp.end();
     }
   }
@@ -805,6 +859,14 @@ void setup() {
   party.begin();
   imuStepsBegin();   // step counter for the coin economy
   pet.begin();
+  // first-time setup: a brand-new game on a board with no touch calibration is
+  // offered the touch check once, before choosing a region (CHECK or SKIP)
+#ifdef TAMAPOKE_EMULATOR
+  // the desktop host has no real panel: only offered when a test asks for it
+  // (TOUCHCAL_FIRSTRUN=1), so every other first-start test keeps its own flow
+  if (!getenv("TOUCHCAL_FIRSTRUN")) gTouchCalOffer = false;
+#endif
+  touchCalAsk = gTouchCalOffer && pet.awaitingStarter();
   sdBegin();
   // Kids build: a flash with "erase" empties the save. If the SD has a valid backup, bring it back
   // before the starter screen ever shows, then restart so every module reloads it.
@@ -931,8 +993,8 @@ void loop() {
       if (screenOff || dimStage > 0) {
         lastInteract = now;               // a dark panel: the press just wakes it
         if (screenOff) { screenOff = false; pet.setScreenOff(false); }
-      } else if (touchCalOpen) {
-        touchCalOpen = false;
+      } else if (touchCalOpen || touchCalVerify) {
+        touchCalCancel();                 // the previous mapping stays
         swallowGesture = true;
       } else if (clockOpen) {
         clockOpen = false;
@@ -942,6 +1004,11 @@ void loop() {
         lastInteract = now;
       }
     }
+    // recovery: holding BOOT for 5 seconds restores the factory touch mapping,
+    // so a bad calibration can never lock anyone out of the menus
+    static uint32_t downSince = 0; static bool resetDone = false;
+    if (down && !lastBoot) { downSince = now; resetDone = false; }
+    if (down && !resetDone && downSince && now - downSince >= 5000) { resetDone = true; touchCalFactory(); sfxPlay(SFX_MEDAL); }
     lastBoot = down;
   }
 
@@ -1002,7 +1069,11 @@ void loop() {
   uint32_t frameMs = (gameOpen || sackOpen || spdOpen) ? 85 : (dimStage >= 2 ? 250 : 100);
   if (!screenOff && now - lastRender >= frameMs) {
     lastRender = now;
+    const uint32_t t0 = micros();
     render();
+    // A9 diagnostics: how long a frame takes to draw (reported by HEALTH, then reset)
+    const uint32_t dt = micros() - t0;
+    gFrameUsSum += dt; gFrameN++; if (dt > gFrameUsMax) gFrameUsMax = dt;
   }
 
   // Battery: give the CPU a rest between passes instead of spinning flat out. A short nap
@@ -1273,6 +1344,21 @@ void handleSerial() {
     Serial.printf("psram=%u screen=%s btlspr=%d/%d\n", (unsigned)ESP.getFreePsram(),
                   SCREEN_NAME[uiCurrentScreen() % SCR_COUNT],
                   btlPmd[0].loaded ? 1 : 0, btlPmd[1].loaded ? 1 : 0);
+    // A9 commissioning: fragmentation (largest free PSRAM block), the premium
+    // packs in memory, and frame draw time since the last HEALTH
+    Serial.printf("psram_largest=%u prem=%d foe=%d frames=%lu avg_ms=%.1f max_ms=%.1f\n",
+                  (unsigned)ESP.getMaxAllocPsram(), prem.loaded ? prem.dex : 0, premFoe.loaded ? premFoe.dex : 0,
+                  (unsigned long)gFrameN, gFrameN ? gFrameUsSum / 1000.0 / gFrameN : 0.0, gFrameUsMax / 1000.0);
+    gFrameUsSum = 0; gFrameN = 0; gFrameUsMax = 0;
+    Serial.println("DONE");
+  } else if (line == "TOUCHCAL") {           // A9: the touch mapping in use
+    Serial.printf("touchcal left=%d right=%d top=%d bottom=%d %s\n", touchCalibration.left, touchCalibration.right,
+                  touchCalibration.top, touchCalibration.bottom,
+                  (touchCalibration.left == 70 && touchCalibration.right == 396 && touchCalibration.top == 70 && touchCalibration.bottom == 396) ? "(factory)" : "(calibrated)");
+    Serial.println("DONE");
+  } else if (line == "TOUCHCAL RESET") {     // A9: serial recovery to factory touch
+    touchCalFactory();
+    Serial.println("touchcal factory");
     Serial.println("DONE");
   } else if (line == "STATS") {
     Serial.printf("spec=%d nv=%u com=%u fel=%u ene=%u lim=%u desc=%u sd=%d mon=%d bat=%d usb=%d rtc=%lu\n",
@@ -1863,29 +1949,48 @@ void onSwipe(int dir) {
 static bool giftHit(int16_t x, int16_t y);
 void onTap(int16_t x, int16_t y) {
   if (paintOpen) { paintTap(x, y); return; }
+  if (touchCalAsk) {                                  // first start: check the touch screen?
+    if (y >= 280 && y <= 340) {
+      if (x >= 93 && x < 228) { touchCalStart(); sfxPlay(SFX_TAP); }
+      else if (x >= 238 && x <= 373) { touchCalAsk = false; touchCalWrite(&touchCalibration); sfxPlay(SFX_TAP); }
+    }
+    return;
+  }
   if (touchCalOpen) {
     const CalTouchPoint target = TOUCH_TARGETS[touchCalStep];
     int dx = x - target.x, dy = y - target.y;
-    if (dx * dx + dy * dy > 80 * 80) return;
+    if (dx * dx + dy * dy > 80 * 80) return;          // nowhere near the dot: ignored
+    if (touchCalLastTap && millis() - touchCalLastTap < 250) return;   // a bounce, not a new tap
+    touchCalLastTap = millis();
     touchSamples[touchCalStep++] = {x, y};
     if (touchCalStep == 5) {
       TouchCalibration calibrated;
       if (calibrated.fit(touchSamples)) {
-        Preferences prefs;
-        if (prefs.begin("tkids", false)) {
-          const bool saved = prefs.putBytes("touchcal", &calibrated, sizeof(calibrated)) == sizeof(calibrated);
-          prefs.end();
-          if (saved) {
-            touchCalibration = calibrated;
-            touchCalOpen = false;
-            sfxPlay(SFX_TAP);
-            return;
-          }
-        }
+        // not saved yet: try it first on the verification screen
+        touchCalibration = calibrated;
+        touchCalOpen = false; touchCalVerify = true; touchCalMarkN = 0;
+        sfxPlay(SFX_LEVEL);
+        return;
       }
-      touchCalStep = 0;
+      touchCalStep = 0;                                // inconsistent taps: start the dots again
       touchCalRetry = true;
+      sfxPlay(SFX_DENY);
+      return;
     }
+    sfxPlay(SFX_TAP);
+    return;
+  }
+  if (touchCalVerify) {                               // taps here are already corrected
+    if (y >= TC_BTN_Y && y <= TC_BTN_Y + TC_BTN_H) {
+      if (x >= TC_BTN_X[0] && x < TC_BTN_X[0] + TC_BTN_W) {          // KEEP: now it is saved
+        if (touchCalWrite(&touchCalibration)) { touchCalPrev = touchCalibration; touchCalSay(T(S_TC_SAVED)); }
+        else touchCalibration = touchCalPrev;         // storage failed: keep what worked before
+        touchCalVerify = false; sfxPlay(SFX_MEDAL); return;
+      }
+      if (x >= TC_BTN_X[1] && x < TC_BTN_X[1] + TC_BTN_W) { const TouchCalibration keep = touchCalPrev; touchCalStart(); touchCalPrev = keep; sfxPlay(SFX_TAP); return; }
+      if (x >= TC_BTN_X[2] && x < TC_BTN_X[2] + TC_BTN_W) { touchCalFactory(); sfxPlay(SFX_TAP); return; }
+    }
+    touchCalMarks[touchCalMarkN % 6] = { x, y }; touchCalMarkN++;
     sfxPlay(SFX_TAP);
     return;
   }
@@ -2792,6 +2897,8 @@ static void favouriteCheer(uint8_t fav, char *msg, size_t n) {
 
 void render() {
   crumbDrop();   // so a crash can name the screen it happened on
+  if (touchCalAsk || touchCalOpen || touchCalVerify) { renderTouchCal(); return; }   // touch check (any time)
+  if (touchCalToastUntil && millis() > touchCalToastUntil) touchCalToastUntil = 0;
   if (pet.awaitingStarter()) {  // primera partida: region y luego inicial
     if (!starterRegionDone) renderRegionPick(RPICK_FOR_START);
     else renderStarterSelect();
@@ -2972,15 +3079,20 @@ void render() {
     if (millis() > confirmUntil) {
       confirmUntil = 0;
     } else {
-      uiCard(94, 168, 278, 152, 20);
+      // A9: release is for good, so say so, and colour it as the risky choice:
+      // YES (let it go) red, NO (keep it) green. Positions and tap areas unchanged.
+      uiCard(94, 154, 278, 166, 20);
       char q[28];
       snprintf(q, sizeof(q), T(S_RELEASE_FMT), DEX_TBL[pet.speciesId].name);
       gfx->setTextColor(UI_TEXT);
       gfx->setTextSize(2);
-      gfx->setCursor(CX - strlen(q) * 6, 200);
+      gfx->setCursor(CX - strlen(q) * 6, 178);
       gfx->print(q);
-      uiButton(118, 252, 100, 52, T(S_YES), UI_GREEN);
-      uiButton(248, 252, 100, 52, T(S_NO), UI_RED);
+      gfx->setTextColor(UI_RED);
+      gfx->setCursor(CX - (int)strlen(T(S_RELEASE_WARN)) * 6, 206);
+      gfx->print(T(S_RELEASE_WARN));
+      uiButton(118, 252, 100, 52, T(S_YES), UI_RED);
+      uiButton(248, 252, 100, 52, T(S_NO), UI_GREEN);
     }
   }
 
@@ -3469,29 +3581,74 @@ void drawClockBtn(int x, int y, const char *l) {
 #define VOL_BTN_W 48
 static const char *const LANG_CODES[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT" };
 
-void renderClock() {
-  if (touchCalOpen) {
-    uiMenuBackdrop();
-    const CalTouchPoint target = TOUCH_TARGETS[touchCalStep];
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(2);
-    gfx->setCursor(119, 132);
-    gfx->print(touchCalRetry ? "TRY THE DOTS AGAIN" : "TAP THE DOT CENTER");
-    gfx->setCursor(215, 158);
-    gfx->printf("%u/5", (unsigned)touchCalStep + 1);
-    gfx->setCursor(149, 300);
-    gfx->print("BOOT TO CANCEL");
-    gfx->fillCircle(target.x, target.y, 19, UI_INK);
-    gfx->fillCircle(target.x, target.y, 15, UI_BAR_OK);
-    gfx->fillCircle(target.x, target.y, 4, UI_INK);
+// A8-style touch check: the first-start offer, the five targets one at a time
+// (centre and four perimeter points well inside the round glass), and the
+// verification screen where the new mapping is live but not yet saved.
+static void centredText(const char *s, int y, int size, uint16_t col) {
+  gfx->setTextSize(size); gfx->setTextColor(col);
+  gfx->setCursor(CX - (int)strlen(s) * 3 * size, y); gfx->print(s);
+}
+void renderTouchCal() {
+  uiMenuBackdrop();
+  const uint32_t now = millis();
+  if (touchCalAsk) {
+    uiCard(73, 104, 320, 252, 22);
+    centredText(T(S_TC_TITLE), 128, 3, UI_ACCENT);
+    // a finger tapping a dot
+    gfx->fillCircle(CX, 200, 16, UI_GOLD); gfx->drawCircle(CX, 200, 16, UI_EDGE); gfx->fillCircle(CX, 200, 5, UI_EDGE);
+    gfx->drawCircle(CX, 200, 24, UI_EDGE_SOFT);
+    centredText(T(S_TC_ASK), 236, 2, UI_TEXT);
+    uiButton(93, 280, 135, 60, T(S_TC_START), UI_GREEN);
+    uiButton(238, 280, 135, 60, T(S_TC_SKIP), UI_SAND);
     gfx->flush();
     return;
   }
+  if (touchCalOpen) {
+    centredText(touchCalRetry ? T(S_TC_RETRY) : T(S_TC_TAP), 120, 2, touchCalRetry ? UI_RED : UI_TEXT);
+    for (int i = 0; i < 5; i++) {                       // progress: one pip per dot
+      const int px = CX - 48 + i * 24;
+      gfx->fillCircle(px, 156, 7, i < touchCalStep ? UI_GREEN : UI_PAPER_2); gfx->drawCircle(px, 156, 7, UI_EDGE);
+    }
+    centredText(T(S_TC_STOP), 300, 2, UI_TEXT_MUTED);
+    const CalTouchPoint t = TOUCH_TARGETS[touchCalStep];
+    const int pulse = (int)((now / 120) % 6);
+    gfx->drawCircle(t.x, t.y, 30 + pulse, UI_ACCENT);  // a gentle pulse draws the eye
+    gfx->fillCircle(t.x, t.y, 22, UI_RED);
+    gfx->fillCircle(t.x, t.y, 15, UI_WHITE);
+    gfx->fillCircle(t.x, t.y, 8, UI_RED);
+    gfx->drawCircle(t.x, t.y, 22, UI_EDGE);
+    gfx->flush();
+    return;
+  }
+  // verify: tap anywhere -- a gold dot shows where each tap landed
+  centredText(T(S_TC_TITLE), 116, 2, UI_ACCENT);       // between the top and centre markers
+  centredText(T(S_TC_VERIFY), 144, 2, UI_TEXT);
+  for (const CalTouchPoint &t : TOUCH_TARGETS) { gfx->drawCircle(t.x, t.y, 12, UI_EDGE_SOFT); gfx->drawFastHLine(t.x - 6, t.y, 13, UI_EDGE_SOFT); gfx->drawFastVLine(t.x, t.y - 6, 13, UI_EDGE_SOFT); }
+  for (uint8_t i = 0; i < touchCalMarkN && i < 6; i++) {
+    const CalTouchPoint m = touchCalMarks[i];
+    gfx->fillCircle(m.x, m.y, 7, UI_GOLD); gfx->drawCircle(m.x, m.y, 7, UI_EDGE);
+  }
+  const char *L[3] = { T(S_TC_KEEP), T(S_TC_AGAIN), T(S_TC_FACTORY) };
+  const uint16_t F[3] = { UI_GREEN, UI_GOLD, UI_SAND };
+  for (int i = 0; i < 3; i++) {
+    uiButtonFace(TC_BTN_X[i], TC_BTN_Y, TC_BTN_W, TC_BTN_H, 12, F[i]);
+    uiButtonLabel(TC_BTN_X[i], TC_BTN_Y, TC_BTN_W, TC_BTN_H, L[i], F[i], strlen(L[i]) <= 7 ? 2 : 1);
+  }
+  gfx->flush();
+}
+
+void renderClock() {
   uiMenuBackdrop();
   gfx->setTextColor(UI_INK);
   gfx->setTextSize(3);
   gfx->setCursor(CX - strlen(T(S_SET_TIME)) * 9, 44);
   gfx->print(T(S_SET_TIME));
+  if (touchCalToastUntil) {                         // "Touch saved!" / factory restored
+    const int w = (int)strlen(touchCalToast) * 12 + 24;
+    uiCard(CX - w / 2, 76, w, 28, 12);
+    gfx->setTextSize(2); gfx->setTextColor(UI_GREEN);
+    gfx->setCursor(CX - (int)strlen(touchCalToast) * 6, 82); gfx->print(touchCalToast);
+  }
 
   char t[8];
   snprintf(t, sizeof(t), "%02d:%02d", clockH, clockM);
@@ -3645,9 +3802,7 @@ void clockTap(int16_t x, int16_t y) {
   }
   if (y >= 340 && y <= 388) {
     if (x >= 92 && x <= 268) {
-      touchCalStep = 0;
-      touchCalRetry = false;
-      touchCalOpen = true;
+      touchCalStart();             // the previous mapping is kept until KEEP
     } else if (x >= 278 && x <= 374) {
       applyClock();
     }
@@ -4451,7 +4606,7 @@ static void btlResolve(uint8_t yourMove) {
     if (btlWon && btlTrainer >= 0) { btlWinUntil = millis() + 60000; return; }
     btlSay("%s", btlWon ? T(S_BTL_WIN) : T(S_BTL_LOSE));
     // a loss is never the end of anything: say so, kindly
-    if (!btlWon) btlSay("%s", btlPetIn ? "Good try! Rest, try again" : "Good try! Try again soon");
+    if (!btlWon) btlSay("%s", btlPetIn ? T(S_GOOD_TRY_REST) : T(S_GOOD_TRY));
   }
 }
 
@@ -6889,6 +7044,9 @@ static void drawTreasureIcon(uint8_t t, int x, int y, bool found) {
     gfx->setTextSize(2); gfx->setTextColor(g); gfx->setCursor(x - 6, y - 7); gfx->print("?");
     return;
   }
+  // A9: a pale display plate behind every found keepsake -- the dark ones
+  // (obsidian, ember stone) were lost against the dark wood
+  gfx->fillCircle(x, y, 17, C565(232, 212, 176)); gfx->drawCircle(x, y, 17, C565(150, 104, 64));
   uiShadow(x, y + 15, 14, 3, 8);                        // sits on the shelf
   const uint16_t K = UI_EDGE;
   switch (t) {
@@ -7000,7 +7158,10 @@ static void renderTreasureShelf() {
     snprintf(b, sizeof(b), "%s - from the %s", gifts::treasureName(expShelfPick), explore::biomeName(gifts::treasureBiome(expShelfPick)));
     line = b;
   }
-  gfx->setCursor(CX - (int)strlen(line) * 3, 382); gfx->print(line);
+  {                                                       // A9: readable size whenever it fits
+    const int sz = strlen(line) <= 26 ? 2 : 1;
+    gfx->setTextSize(sz); gfx->setCursor(CX - (int)strlen(line) * 3 * sz, sz == 2 ? 372 : 382); gfx->print(line);
+  }
   chessButton(CX - 50, 396, 100, 36, "BACK", UI_TRACK);
   gfx->flush();
 }
@@ -7138,7 +7299,7 @@ static void renderExplore() {
     gfx->setCursor(CX - 42, 48); gfx->print("EXPLORE");
     gfx->fillRoundRect(CX - 18, 66, 36, 3, 1, UI_ACCENT);
     gfx->setTextColor(UI_TEXT_MUTED);
-    gfx->setCursor(CX - 90, 72); gfx->print("where to today?");
+    gfx->setCursor(CX - (int)strlen(T(S_EXP_WHERE)) * 6, 72); gfx->print(T(S_EXP_WHERE));
     const int8_t home = (!pet.isEgg() && pet.speciesId > 0) ? (int8_t)DEX_TBL[pet.speciesId].biome : -1;
     explore::destinations(actDayNow(), home, expDest);
     for (int i = 0; i < 3; i++) {
@@ -7201,7 +7362,7 @@ static void renderExplore() {
     chessButton(CX - 110, 322, 220, 44, "ANOTHER TRIP", UI_GOLD);
   } else if (!expWalking && expSpot < 0) {
     gfx->setTextSize(2); gfx->setTextColor(UI_TEXT_MUTED);
-    snprintf(b, sizeof(b), "tap something to look!");
+    snprintf(b, sizeof(b), "%s", T(S_EXP_HINT));
     gfx->setCursor(CX - (int)strlen(b) * 6, 330); gfx->print(b);
   }
   chessButton(CX - 50, 386, 100, 38, "BACK", UI_TRACK);
@@ -7273,10 +7434,12 @@ void renderAct() {
     gfx->setCursor(CX - 66, 56);
     gfx->print("ACTIVITIES");
     uint16_t left = pet.actToday >= 60 ? 0 : 60 - pet.actToday;
-    snprintf(b, sizeof(b), "%u coins left to win today", (unsigned)left);
-    gfx->setTextSize(1);
-    gfx->setCursor(CX - (int)strlen(b) * 3, 88);
+    snprintf(b, sizeof(b), "%u coins left today", (unsigned)left);   // A9: readable size
+    gfx->setTextSize(2);
+    gfx->setTextColor(UI_TEXT_MUTED);
+    gfx->setCursor(CX - (int)strlen(b) * 6, 82);
     gfx->print(b);
+    gfx->setTextColor(UI_INK);
     chessButton(CX - 100, 104, 200, 50, "EXPLORE", C565(120, 170, 230));
     chessButton(CX - 90, 162, 180, 50, "FISHING", UI_BAR_OK);
     chessButton(CX - 90, 220, 180, 50, "TREASURE", UI_BAR_WARN);
@@ -8180,34 +8343,37 @@ void uiConfirmRects(int *b1Top, int *b1Bot, int *b2Top, int *b2Bot) {
 void drawConfirmPanel(const char *q, const char *sub1, const char *sub2,
                       uint16_t subCol, const char *o1, uint16_t c1, uint16_t t1,
                       const char *o2, uint16_t c2, uint16_t t2) {
-  gfx->fillRoundRect(CONFIRM_X, CONFIRM_Y, CONFIRM_W, CONFIRM_H, 16, UI_WHITE);
-  gfx->drawRoundRect(CONFIRM_X, CONFIRM_Y, CONFIRM_W, CONFIRM_H, 16, UI_EDGE);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - (int)strlen(q) * 6, 176);
-  gfx->print(q);
-  if (sub1 || sub2) {
-    gfx->setTextSize(1);
-    gfx->setTextColor(subCol);
-    if (sub1) {
-      gfx->setCursor(CX - (int)strlen(sub1) * 3, sub2 ? 188 : 194);
-      gfx->print(sub1);
+  // A9: the consequences (what an early retire costs) are essential, so they
+  // are full-size text, word-wrapped; the card grows upward to make room. The
+  // buttons -- and their tap areas -- do not move.
+  char lines[6][28]; int n = 0;
+  for (const char *s : { sub1, sub2 }) {
+    if (!s) continue;
+    const char *p = s;
+    while (*p && n < 6) {
+      int len = (int)strlen(p), cut = len;
+      if (len > 24) { cut = 24; while (cut > 0 && p[cut] != ' ') cut--; if (!cut) cut = 24; }
+      snprintf(lines[n++], sizeof(lines[0]), "%.*s", cut, p);
+      p += cut; while (*p == ' ') p++;
     }
-    if (sub2) {
-      gfx->setCursor(CX - (int)strlen(sub2) * 3, 197);
-      gfx->print(sub2);
-    }
-    gfx->setTextSize(2);
-    gfx->setTextColor(UI_INK);
   }
-  gfx->fillRoundRect(CONFIRM_BTN_X, CONFIRM_B1_Y, CONFIRM_BTN_W, CONFIRM_BTN_H, 12, c1);
-  gfx->setTextColor(t1);
-  gfx->setCursor(CX - (int)strlen(o1) * 6, CONFIRM_B1_Y + 18);
-  gfx->print(o1);
-  gfx->fillRoundRect(CONFIRM_BTN_X, CONFIRM_B2_Y, CONFIRM_BTN_W, CONFIRM_BTN_H, 12, c2);
-  gfx->setTextColor(t2);
-  gfx->setCursor(CX - (int)strlen(o2) * 6, CONFIRM_B2_Y + 18);
-  gfx->print(o2);
+  const int top = n ? CONFIRM_B1_Y - 50 - n * 20 : CONFIRM_Y;
+  uiCard(CONFIRM_X, top, CONFIRM_W, CONFIRM_B2_Y + CONFIRM_BTN_H + 16 - top, 18);
+  gfx->setTextColor(UI_TEXT);
+  gfx->setTextSize(2);
+  gfx->setCursor(CX - (int)strlen(q) * 6, top + 16);
+  gfx->print(q);
+  gfx->setTextColor(subCol == UI_BAR_BAD ? UI_RED : subCol);
+  for (int i = 0; i < n; i++) {
+    gfx->setCursor(CX - (int)strlen(lines[i]) * 6, top + 40 + i * 20);
+    gfx->print(lines[i]);
+  }
+  gfx->setTextColor(UI_TEXT);
+  (void)t1; (void)t2;   // labels take the readable colour for their fill
+  uiButtonFace(CONFIRM_BTN_X, CONFIRM_B1_Y, CONFIRM_BTN_W, CONFIRM_BTN_H, 14, c1);
+  uiButtonLabel(CONFIRM_BTN_X, CONFIRM_B1_Y, CONFIRM_BTN_W, CONFIRM_BTN_H, o1, c1, 2);
+  uiButtonFace(CONFIRM_BTN_X, CONFIRM_B2_Y, CONFIRM_BTN_W, CONFIRM_BTN_H, 14, c2);
+  uiButtonLabel(CONFIRM_BTN_X, CONFIRM_B2_Y, CONFIRM_BTN_W, CONFIRM_BTN_H, o2, c2, 2);
 }
 
 void drawChoiceDialog() {

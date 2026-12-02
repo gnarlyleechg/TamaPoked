@@ -50,6 +50,8 @@ int main() {
   // ---------------------------------------------------------------- the rules
   {
     CK(gifts::waiting(100, 99) && !gifts::waiting(100, 100) && !gifts::waiting(0, 5), "a gift waits once a day (and never without a clock)");
+    CK(!gifts::waiting(99, 100) && !gifts::waiting(80, 100), "setting the clock back does not hand out another gift");
+    CK(gifts::waiting(100, 400), "a clock corrected from a wrong far-future date is forgiven");
     bool stable = true; int kinds[gifts::GIFT_KINDS] = {};
     for (uint32_t d = 1; d < 2000; d++) { if (gifts::giftFor(d, 0) != gifts::giftFor(d, 0)) stable = false; kinds[gifts::giftFor(d, 0)]++; }
     CK(stable, "a day's gift is the same whenever it is opened");
@@ -110,6 +112,9 @@ int main() {
   onTap(233, 303);
   CK(actState == 3 && pet.joy > 50, "starting its favourite activity makes it happier");
   shot("06_favourite");
+  // A9 reliability: the collection is saved and comes back after a restart
+  { const uint32_t had = pet.treasures; pet.saveNow(); setup(); tick(4);
+    CK(pet.treasures == had && had != 0, "the treasure collection survives a restart"); }
   printf(bad ? "FAILED\n" : "ALL PASS\n");
   return bad ? 1 : 0;
 }

@@ -162,6 +162,42 @@ Continue hands-on emulator review and targeted save/Paint reliability work. In p
 - **Measured packs (bytes · floor band · top row):** Bulbasaur 2,126,478 · 162..304 · 150; Ivysaur 2,239,169 · 174..292 · 167; Venusaur 2,454,187 · 190..276 · 160; Charmander 2,411,803 · 184..282 · 128; Charmeleon 2,525,584 · 191..275 · 130; Charizard 2,780,733 · 179..287 · 133; Squirtle 1,945,571 · 179..287 · 125; Wartortle 2,321,334 · 190..276 · 119; Blastoise 1,527,291 · 165..301 · 157; Pichu 1,928,379; Pikachu 1,868,583; Raichu 2,061,146; Eevee 2,368,747; Vaporeon 2,189,298; Jolteon 2,364,914; Flareon 2,227,499. Decode buffers 29-49 KB. One pack resident at a time.
 - Not verified: hardware (unchanged list above).
 
+## A9 final release preparation — 2026-12-02
+
+**Care balance** (`tools/emu/tests/care_sim_test.cpp`: deterministic simulation on the real `Pet` rules, 400
+seeds):
+- Hygiene is now -1 every 2 min, plus -1 per dropping every 3 min; droppings come at 8 %/min (constants in
+  `pet.h`). With no care, hygiene turns red after a **median 66 min** (p10–p90: 57–84); hunger 76, joy 66,
+  energy 76.
+- **Screen-off time** (school, pocket, bedtime before midnight) now stops needs at `AWAY_FLOOR` 15, the same
+  as switched-off time, and counts no care mistakes. Before, the same absence was harsh or gentle depending on
+  which button was pressed.
+- **Care mistakes** count to 5 at most (the most that can delay evolution), so they are forgiven within about
+  a day of ordinary care.
+
+**Touch calibration:**
+- What was kept: the existing 5-point per-axis fit.
+- First start: a one-time offer.
+- Verification screen with KEEP, AGAIN and FACTORY. The previous mapping is kept until KEEP; BOOT cancels.
+- Recovery: hold BOOT for 5 s, or send `TOUCHCAL RESET` over serial.
+- Corrupt or implausible records fall back to factory mapping. The calibration is stored apart from the save.
+- Tests: `touchcal_flow_test`, plus more cases in `touchcal_test`.
+
+**Reliability:**
+- Fixed: setting the clock back no longer hands out another daily gift; a far-future date that is
+  corrected is forgiven.
+- Treasure persistence across a restart is now tested.
+
+**Usability:**
+- Release says "leaves for good", with YES red and NO green.
+- Retire costs are shown at full size, word-wrapped.
+- Treasures sit on pale plates.
+- Readable treasure names and coin line.
+- New and A8 lines are localised in all six languages.
+
+**Diagnostics:** `HEALTH` adds `psram_largest`, the resident premium packs and frame times; new `TOUCHCAL`
+command.
+
 ## A8 professional polish — 2026-12-01 (night)
 
 **Design system (one warm, toy-like look):**

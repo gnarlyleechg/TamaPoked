@@ -50,7 +50,13 @@ inline uint8_t anyNewTreasure(uint32_t mask, uint32_t roll) {
 }
 
 // Is a gift waiting today? (giftDay = the last day one was opened)
-inline bool waiting(uint32_t today, uint32_t giftDay) { return today != 0 && today != giftDay; }
+// A9: only a NEW day brings a gift -- setting the clock back (or flipping it
+// between two dates) used to hand out another one each time. A gift day more
+// than a month ahead of "today" can only be a clock that was wrong and has
+// been corrected, so that case is forgiven rather than withholding gifts.
+inline bool waiting(uint32_t today, uint32_t giftDay) {
+  return today != 0 && (today > giftDay || giftDay > today + 30);
+}
 
 // Today's gift: a berry snack, a few coins, a potion, or (about one day in
 // five, while the collection is incomplete) a treasure. Stable for the day.

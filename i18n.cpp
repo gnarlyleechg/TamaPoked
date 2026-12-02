@@ -64,6 +64,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "QUEDARSE",
     "SALIR",
     "HECHO",
+    "Se ira para siempre!", "PRUEBA TACTIL", "Toca el centro del punto", "Probemos otra vez", "Boton BOOT: salir", "Comprobar la pantalla?", "PROBAR", "SALTAR", "Toca para probar", "VALE", "OTRA", "FABRICA", "Tactil guardado!", "Tactil de fabrica", "Buen intento! Descansa", "Buen intento! Otra vez", "a donde vamos hoy?", "toca algo para mirar!",
   },
   // ---------------- EN ----------------
   {
@@ -123,6 +124,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Stay",
     "Exit",
     "Done",
+    "It leaves for good!", "TOUCH CHECK", "Tap the middle of the dot", "Let's try the dots again", "BOOT button: stop", "Check the touch screen?", "CHECK", "SKIP", "Tap around to test it", "KEEP", "AGAIN", "FACTORY", "Touch saved!", "Factory touch back", "Good try! Rest, try again", "Good try! Try again soon", "where to today?", "tap something to look!",
   },
   // ---------------- FR ----------------
   {
@@ -181,6 +183,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "RESTER",
     "SORTIR",
     "TERMINE",
+    "Il part pour toujours!", "TEST TACTILE", "Touche le centre du point", "On recommence!", "Bouton BOOT: sortir", "Verifier l'ecran?", "TESTER", "PASSER", "Touche pour tester", "GARDER", "REFAIRE", "USINE", "Tactile enregistre!", "Tactile d'usine", "Bien joue! Repose-toi", "Bien essaye! Encore", "on va ou aujourdhui?", "touche pour regarder!",
   },
   // ---------------- DE ----------------
   {
@@ -239,6 +242,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "BLEIBEN",
     "BEENDEN",
     "FERTIG",
+    "Fuer immer weg!", "TOUCH-TEST", "Tippe mitten in den Punkt", "Nochmal versuchen", "BOOT-Taste: Ende", "Bildschirm pruefen?", "PRUEFEN", "SPAETER", "Tippe zum Testen", "OK", "NOCHMAL", "WERK", "Touch gespeichert!", "Werks-Touch aktiv", "Gut versucht! Ausruhen", "Gut versucht! Nochmal", "wohin geht es heute?", "tippe zum Nachsehen!",
   },
   // ---------------- IT ----------------
   {
@@ -297,6 +301,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "RESTA",
     "ESCI",
     "FATTO",
+    "Andra via per sempre!", "TEST TOCCO", "Tocca il centro del punto", "Riproviamo", "Tasto BOOT: esci", "Controllare lo schermo?", "PROVA", "SALTA", "Tocca per provare", "TIENI", "ANCORA", "FABBRICA", "Tocco salvato!", "Tocco di fabbrica", "Bel tentativo! Riposa", "Bel tentativo! Riprova", "dove andiamo oggi?", "tocca per guardare!",
   },
   // ---------------- PT ----------------
   {
@@ -355,6 +360,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "FICAR",
     "SAIR",
     "FEITO",
+    "Vai embora de vez!", "TESTE DE TOQUE", "Toca no centro do ponto", "Vamos tentar de novo", "Botao BOOT: sair", "Verificar o ecra?", "TESTAR", "SALTAR", "Toca para testar", "GUARDAR", "REPETIR", "FABRICA", "Toque guardado!", "Toque de fabrica", "Boa tentativa! Descansa", "Boa tentativa! De novo", "onde vamos hoje?", "toca para espreitar!",
   },
 };
 

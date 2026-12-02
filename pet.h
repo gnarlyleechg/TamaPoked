@@ -31,6 +31,16 @@
 // the light button still works by hand).
 #define NIGHT_START 0
 #define NIGHT_END 6
+// Hygiene while awake (A9 balance; tools/emu/tests/care_sim_test.cpp is the
+// evidence): -1 every HYG_BASE_MIN minutes, plus -1 per dropping every
+// HYG_MESS_MIN minutes; a dropping appears with POOP_PCT % chance a minute
+// while fed (at most three). A bath clears all of it.
+#define POOP_PCT 8
+#define HYG_BASE_MIN 2
+#define HYG_MESS_MIN 3
+// While the screen is off (the player is away) needs stop falling at this
+// floor, the same mercy the switched-off catch-up applies (syncClock).
+#define AWAY_FLOOR 15
 enum : uint8_t { SLEEP_NONE = 0, SLEEP_AUTO, SLEEP_PLAYER };
 #define DEF_TRAIN_TICKS 60                 // minutos de bienestar por +1 de DEF
 

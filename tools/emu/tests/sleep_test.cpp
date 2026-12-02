@@ -56,7 +56,9 @@ int main(){
     liveMinutes(p, 13, 120);
     printf("      two hours face-down at 13:00: food=%u joy=%u hyg=%u\n",
            p.fullness, p.joy, p.hygiene);
-    ck(p.fullness == 0, "it still gets hungry with the screen off during the day");
+    // A9: it drains as before, down to the away floor rather than to zero
+    ck(p.fullness == AWAY_FLOOR, "it still gets hungry with the screen off during the day (down to the away floor)");
+    ck(p.careMistakes == 0, "and time away with the screen off is not counted as neglect");
   }
 
   // --- THE NIGHT: screen off after midnight and it sleeps
@@ -81,7 +83,7 @@ int main(){
     p.setScreenOff(true);
     liveMinutes(p, 20, 120);             // 20:00 -> 22:00, screen off
     ck(!p.sleeping, "screen off at 20:00 does not sleep it");
-    ck(p.fullness == 0, "and the evening drains like any other hour");
+    ck(p.fullness == AWAY_FLOOR, "and the evening drains like any other hour (to the away floor)");
   }
 
   // --- THE ONE THAT MATTERS: the whole night costs nothing

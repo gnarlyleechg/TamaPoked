@@ -23,6 +23,7 @@
 inline void *ps_malloc(size_t n) { return malloc(n); }
 
 uint32_t millis();          // clock.cpp
+inline uint32_t micros() { return millis() * 1000u; }   // emulator: millisecond resolution is enough
 void emuSetTimeScale(uint32_t s);
 uint32_t emuTimeScale();
 inline void setCpuFrequencyMhz(uint32_t) {}
@@ -32,7 +33,9 @@ inline void delay(uint32_t ms) {
   (void)ms;
 }
 inline void pinMode(int, int) {}
-inline int digitalRead(int) { return 1; }  // emulator: no physical buttons, always released
+// emulator: the only physical button a test can press is BOOT (GPIO0); released otherwise
+inline bool &emuBootDown() { static bool down = false; return down; }
+inline int digitalRead(int pin) { return (pin == 0 && emuBootDown()) ? 0 : 1; }
 #ifndef LOW
 #define LOW 0
 #define HIGH 1
@@ -118,6 +121,7 @@ struct FakeESP {
   uint32_t getFreeHeap() { return 294024; }
   uint32_t getMinFreeHeap() { return 281000; }
   uint32_t getFreePsram() { return emuFreePsram(); }
+  uint32_t getMaxAllocPsram() { return emuFreePsram(); }   // the real one: largest free block
   void restart();
 };
 

@@ -34,6 +34,19 @@ int main() {
 
   TouchCalibration impossible{200, 300, 200, 300};
   check(!impossible.valid(), "calibration rejects an implausibly small touch area");
+
+  // A9: a mirrored panel (left reported right of right) is not "calibrated" into a flip
+  const CalTouchPoint mirrored[5] = { {396, 233}, {70, 233}, {233, 70}, {233, 396}, {233, 233} };
+  TouchCalibration m;
+  check(!m.fit(mirrored), "a mirrored axis is rejected rather than silently flipped");
+  // corrected points always stay on the 466x466 screen
+  bool onScreen = true;
+  for (int x = -50; x <= 520; x += 19)
+    for (int y = -50; y <= 520; y += 23) {
+      const CalTouchPoint c = fitted.correct({(int16_t)x, (int16_t)y});
+      if (c.x < 0 || c.x > 465 || c.y < 0 || c.y > 465) onScreen = false;
+    }
+  check(onScreen, "every corrected point stays on the screen");
   if (!failures) puts("touch calibration checks passed");
   return failures ? 1 : 0;
 }

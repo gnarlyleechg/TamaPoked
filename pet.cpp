@@ -198,14 +198,23 @@ void Pet::tick() {
 
   if (ageMinutes % MINUTES_PER_LEVEL == 0) sfxPlay(SFX_LEVEL);  // subio de nivel (despierto)
 
+  // A9: time away with the screen off (school, a pocket, bedtime before
+  // midnight) is treated like time switched off: needs still fall, but stop at
+  // AWAY_FLOOR, so a child comes back to a hungry companion, never one at zero
+  // with a pile of care mistakes. Before this, the SAME absence was gentle if
+  // the device was switched off and harsh if it was merely dark (care_sim_test).
+  const uint8_t f0 = fullness, e0 = energy, h0 = hygiene, j0 = joy;
+
   fullness = clamp100(fullness - 1);  // kids build: hunger drains at half speed
   energy = clamp100(energy - 1);
-  // A8 balance (simulated, no care, 2000 runs): with 15 %/min droppings costing
-  // 2 hygiene each per minute, hygiene turned red after a median 20 min (hunger:
-  // 75) -- cleaning dominated play. 10 %/min at 1 each: median 32 min (24-43).
-  if (fullness > 40 && poops < 3 && random(100) < 10) { poops++; sfxPlay(SFX_FART); }
-
-  hygiene = clamp100(hygiene - 1 - poops);  // kids build: gentler mess penalty
+  // Hygiene (A9 balance, see care_sim_test): a slow base fade plus a little
+  // for each dropping on the floor. Tuned by deterministic simulation so that,
+  // with no care at all, hygiene turns red in about the same time as hunger
+  // (it was 20 min at A8's start, 32 after A8) -- cleaning is part of the
+  // routine, not the whole of it.
+  if (fullness > 40 && poops < 3 && random(100) < POOP_PCT) { poops++; sfxPlay(SFX_FART); }
+  if (ageMinutes % HYG_BASE_MIN == 0) hygiene = clamp100(hygiene - 1);
+  if (poops && ageMinutes % HYG_MESS_MIN == 0) hygiene = clamp100(hygiene - poops);
   // el sobrepeso da pereza: la energia cae el doble
   if (weight > 50) energy = clamp100(energy - 1);
   if (weight > 0 && ageMinutes % 3 == 0) weight--;
@@ -216,12 +225,19 @@ void Pet::tick() {
   if (fullness < 30) dJoy -= 2;
   if (hygiene < 30) dJoy -= 2;
   joy = clamp100(joy + dJoy);
+  if (screenIsOff) {
+    auto keep = [](uint8_t now, uint8_t was) -> uint8_t { return (was >= AWAY_FLOOR && now < AWAY_FLOOR) ? AWAY_FLOOR : now; };
+    fullness = keep(fullness, f0); energy = keep(energy, e0); hygiene = keep(hygiene, h0); joy = keep(joy, j0);
+  }
 
   // Descuido: dejar una estadistica por los suelos cuenta como error de
   // cuidado (con enfriamiento para no contar el mismo descuido cada minuto)
   if (mistakeCooldown > 0) mistakeCooldown--;
   if (lowestStat() <= 10 && mistakeCooldown == 0) {
-    careMistakes++;
+    // A9: counted up to the same 5 that can ever delay evolution (canEvolveNow
+    // caps there), so a long neglect costs at most ~5 hours of good care to
+    // forgive -- it used to pile up 47 over a weekend, two days to undo
+    if (careMistakes < 5) careMistakes++;
     mistakeCooldown = 60;
     if (bond > 1) bond--;  // el descuido enfria el vinculo, pero sin arrasarlo:
                            // a -3 cada 30 min se perdia mucho mas de lo que se
