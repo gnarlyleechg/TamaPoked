@@ -22,6 +22,7 @@ extern Combatant btlYou, btlFoe;
 extern uint8_t btlMsgCount;
 extern uint32_t btlHitUntil[2], btlLungeUntil[2];
 extern uint16_t btlHpShown[2];
+extern uint32_t btlIntroAt;
 void startBattle(int16_t dex, uint8_t lvl);
 void battleTap(int16_t x, int16_t y);
 void emuSetCaptureTime(uint32_t now);
@@ -38,6 +39,7 @@ int main(){
   while (pet.hasLearnOffer()) pet.declineLearn();
 
   startBattle(9, 50);
+  btlIntroAt = 0;          // skip the half-second opening iris: this test reads the arena itself
   ck(battleOpen, "battle starts");
   ck(btlHpShown[0]==btlYou.maxHp && btlHpShown[1]==btlFoe.maxHp,
      "the eased bars start full");
@@ -55,7 +57,10 @@ int main(){
      "foreground ground is brighter than distant ground");
   ck(frame[254 * 466 + 233] != farFloor,
      "horizon separator is visible");
-  ck(frame[279 * 466 + 120] == RGB565_WHITE,
+  // the pressable-button highlight (A8 design system): a lighter line near
+  // the top of the face than the face itself
+  ck(((frame[277 * 466 + 120] >> 11) & 31) >= ((frame[292 * 466 + 120] >> 11) & 31) &&
+     ((frame[277 * 466 + 120] >> 5) & 63) > ((frame[292 * 466 + 120] >> 5) & 63),
      "FIGHT control retains its highlight");
 
   // The added rendering must not silently change the actual combatant IDs

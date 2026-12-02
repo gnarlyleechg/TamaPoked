@@ -86,6 +86,16 @@ inline const char *surprise(uint8_t biome, uint32_t roll) {
   return S[biome < BIOME_COUNT ? biome : 0][roll & 1];
 }
 
+// A8: after dark, half the surprises are night-only scenes -- the same trip
+// feels different by day and by night without any new rules.
+inline const char *surpriseAt(uint8_t biome, uint32_t roll, bool night) {
+  static const char *const N[BIOME_COUNT][2] = {
+    { "fireflies!", "a shooting star!" }, { "glowing waves!", "moonlit shells!" }, { "an owl hoots!", "glowing mushrooms!" },
+    { "lava glow!", "a warm night breeze!" }, { "so many stars!", "a shooting star!" }, { "northern lights!", "moon on the snow!" } };
+  if (night && (roll & 2)) return N[biome < BIOME_COUNT ? biome : 0][roll & 1];
+  return surprise(biome, roll);
+}
+
 // How the companion approaches a spot, by personality (companion::Archetype).
 inline const char *approach(uint8_t arch) {
   static const char *const A[7] = { "goes to look", "tiptoes over", "dashes over!", "bounces over!", "sniffs around...",
@@ -119,6 +129,8 @@ struct Trip {
     return found[i];
   }
   uint32_t roll(uint8_t i, uint32_t salt) const { return mix32(seed + i * 104729u + salt); }
+  // A8: each trip lays its spots out a little differently (-14..+14 px)
+  int8_t jitter(uint8_t i) const { return (int8_t)((int)(roll(i, 11) % 29) - 14); }
 };
 
 }  // namespace explore

@@ -2,6 +2,7 @@
 #include "gbsynth.h"
 #include "music.h"
 #include "music_explore.h"
+#include "music_original.h"
 #include "pin_config.h"
 #include <Arduino.h>
 #include <Wire.h>
@@ -82,7 +83,7 @@ static bool es8311Init() {
 // ---- sintetizador de tono cuadrado ----
 struct Note { uint16_t f, ms; };
 
-static const Note N_TAP[]    = {{880, 35}};
+static const Note N_TAP[]    = {{1175, 18}, {1568, 24}};   // a soft "pip-pop", not a beep
 static const Note N_EAT[]    = {{392, 60}, {494, 60}, {0, 25}, {392, 60}, {587, 150}};  // happy little munch, low and mellow
 static const Note N_PLAY[]   = {{784, 45}, {988, 60}};
 static const Note N_HEART[]  = {{1047, 55}, {1319, 90}};
@@ -116,15 +117,36 @@ static const Note N_ARROW[]  = {{1900, 14}, {1500, 14}, {NZ(80), 45}};
 static const Note N_PURR[]   = {{110, 24}, {0, 16}, {110, 24}, {0, 16}, {110, 24}, {0, 16}, {110, 24}, {0, 16},
                                 {110, 24}, {0, 16}, {110, 24}, {0, 16}, {110, 24}, {0, 16}, {110, 24}, {0, 16}};
 static const Note N_SAD[]    = {{392, 140}, {349, 140}, {311, 140}, {262, 360}};
+static const Note N_COIN[]   = {{1319, 50}, {1976, 160}};
+static const Note N_FIND[]   = {{1568, 40}, {2093, 40}, {2637, 40}, {3136, 150}};
 
 static const SfxDef SFX[SFX_COUNT] = {
-  {N_TAP, 1}, {N_EAT, 5}, {N_PLAY, 2}, {N_HEART, 2}, {N_HATCH, 4},
+  {N_TAP, 2}, {N_EAT, 5}, {N_PLAY, 2}, {N_HEART, 2}, {N_HATCH, 4},
   {N_EVOLVE, 5}, {N_MEDAL, 5}, {N_DENY, 2}, {N_BYE, 3}, {N_LEVEL, 2},
   {N_HIT, 2}, {N_BEAM, 3}, {N_STATUS, 3}, {N_SUPER, 3}, {N_FAINT, 4},
   {N_VICTORY, 6},
   {N_SLEEP, 7}, {N_WATER, 7}, {N_FART, 4}, {N_BOUNCE, 3}, {N_PUNCH, 2},
   {N_ARROW, 3}, {N_SAD, 4}, {N_PURR, 16},
+  {N_COIN, 2}, {N_FIND, 4},
 };
+
+// A8: each cue's voice -- duty (0 thin .. 2 round), loudness, how fast it
+// decays, and an optional second voice a few semitones above, so chimes ring
+// instead of beep and everyday taps are soft rather than piercing.
+struct SfxVoice { uint8_t duty, vol, env; int8_t harm; };
+static const SfxVoice SFXV[SFX_COUNT] = {
+  {1, 9, 1, 0},  {1, 11, 3, 0}, {2, 11, 2, 0}, {0, 11, 4, 7}, {2, 12, 4, 4},   // tap eat play heart hatch
+  {2, 12, 5, 7}, {2, 12, 4, 4}, {1, 10, 3, 0}, {1, 11, 5, 0}, {2, 12, 4, 7},   // evolve medal deny bye level
+  {1, 12, 2, 0}, {0, 11, 2, 0}, {1, 10, 3, 0}, {0, 12, 2, 5}, {1, 11, 5, 0},   // hit beam status super faint
+  {2, 12, 5, 4},                                                               // victory
+  {1, 8, 6, 0},  {1, 10, 2, 0}, {1, 10, 2, 0}, {2, 10, 2, 0}, {1, 11, 2, 0},   // sleep water fart bounce punch
+  {0, 10, 2, 0}, {1, 9, 4, 0},  {1, 7, 1, 0},                                  // arrow sad purr
+  {0, 11, 4, 5}, {0, 10, 3, 7},                                                // coin find
+};
+static uint16_t semis(uint16_t hz, int8_t s) {   // hz raised by s semitones (s >= 0, small)
+  static const uint16_t K[13] = { 1000, 1059, 1122, 1189, 1260, 1335, 1414, 1498, 1587, 1682, 1782, 1888, 2000 };
+  return (uint16_t)((uint32_t)hz * K[s < 0 ? 0 : (s > 12 ? 12 : s)] / 1000);
+}
 
 // A loop, not a one-shot: the task walks it and starts over.
 static const Note M_BATTLE[] = {
@@ -144,6 +166,36 @@ static const TuneDef MUSIC[] = {
 };
 static volatile uint8_t gMusic = MUS_NONE;
 static volatile uint8_t gVol = 7;
+static volatile bool gMusicOn = true;
+
+// Which notes a music id plays. Everything is original except, with
+// TAMAPOKE_CLASSIC_MUSIC defined at build time, the old Game Boy battle
+// themes kept in music.h (preserved, not used by default).
+struct TrackRef { const MusicNote *c1; uint16_t n1; const MusicNote *c2; uint16_t n2; const MusicNote *dr; uint16_t nd; bool loop; };
+static TrackRef trackFor(uint8_t m) {
+  auto orig = [](uint8_t i) {
+    const OrigTrack &t = ORIG_TBL[i];
+    return TrackRef{ t.ch1, t.n1, t.ch2, t.n2, t.dr, t.nd, t.loop };
+  };
+  switch (m) {
+    case MUS_EXPLORE: return TrackRef{ MUSIC_EXPLORE.ch1, MUSIC_EXPLORE.n1, MUSIC_EXPLORE.ch2, MUSIC_EXPLORE.n2, nullptr, 0, true };
+#ifdef TAMAPOKE_CLASSIC_MUSIC
+    case MUS_BATTLE: case MUS_GYM: case MUS_WILD: { const MusicTrack &t = MUSIC_TBL[0]; return TrackRef{ t.ch1, t.n1, t.ch2, t.n2, nullptr, 0, true }; }
+    case MUS_VICTORY: { const MusicTrack &t = MUSIC_TBL[3]; return TrackRef{ t.ch1, t.n1, t.ch2, t.n2, nullptr, 0, false }; }
+#else
+    case MUS_BATTLE: case MUS_GYM: return orig(OM_GYM);
+    case MUS_WILD: return orig(OM_WILD);
+    case MUS_VICTORY: return orig(OM_VICTORY);
+#endif
+    case MUS_HOME: return orig(OM_HOME);
+    case MUS_EVENING: return orig(OM_EVENING);
+    case MUS_GAME: return orig(OM_GAME);
+    case MUS_EVOLVE: return orig(OM_EVOLVE);
+    case MUS_RARE: return orig(OM_RARE);
+    case MUS_GIFT: return orig(OM_GIFT);
+    default: return orig(OM_HOME);
+  }
+}
 
 static int16_t buf[256 * 2];  // estéreo intercalado (L=R)
 static int16_t mono[256];
@@ -180,14 +232,15 @@ static bool isLightSfx(uint8_t id) {
 static void audioTask(void *) {
   uint8_t id;
   // where each music channel has got to, and when its current note ends
-  uint16_t mi1 = 0, mi2 = 0;
-  uint32_t at1 = 0, at2 = 0, clock = 0;
+  uint16_t mi1 = 0, mi2 = 0, mi3 = 0;
+  uint32_t at1 = 0, at2 = 0, at3 = 0, clock = 0;
   uint8_t playing = MUS_NONE;
   bool ampOn = false;
   uint32_t lastSfxAt = 0;
 
   for (;;) {
     uint8_t m = gMusic;
+    if (!gMusicOn) m = MUS_NONE;               // effects only: the music stays silent
     if (gHold && gOn && gReady && !ampOn) { digitalWrite(PA, HIGH); delay(30); ampOn = true; lastSfxAt = millis(); }
     bool wantAudio = (m != MUS_NONE) || gSyn.busy();
     if (!gOn || !gReady) { gSyn.allOff(); m = MUS_NONE; wantAudio = false; }
@@ -211,10 +264,17 @@ static void audioTask(void *) {
             gSyn.noise(13, -1, 2, d.n[i].ms, raw & 0x7FFF);
           else if (id == SFX_HIT || id == SFX_FAINT)
             gSyn.noise(13, -1, 2, d.n[i].ms, (uint16_t)(4 + i * 4));
-          else if (f)
-            gSyn.note(0, f, 1, 14, -1, 4, d.n[i].ms);
-          else
+          else if (f) {
+            const SfxVoice &sv = SFXV[id];
+            gSyn.note(0, f, sv.duty, sv.vol, -1, sv.env, d.n[i].ms);
+            if (sv.harm) {                       // a softer second voice: a chime, not a beep
+              const uint16_t h = hzToGb(semis(raw, sv.harm));
+              if (h) gSyn.note(1, h, sv.duty, (uint8_t)(sv.vol * 2 / 3), -1, sv.env, d.n[i].ms);
+            }
+          } else {
             gSyn.silence(0);
+            if (SFXV[id].harm) gSyn.silence(1);
+          }
           pump(d.n[i].ms);
           // a short cue gives way to the next one at once, so rapid taps in a
           // game sound NOW instead of queueing up behind each other
@@ -227,36 +287,38 @@ static void audioTask(void *) {
 
     if (m == MUS_NONE) {
       if (ampOn && !gSyn.busy() && !gHold && millis() - lastSfxAt > 2500) { digitalWrite(PA, LOW); ampOn = false; }
-      playing = MUS_NONE; mi1 = mi2 = 0; at1 = at2 = clock = 0;
+      playing = MUS_NONE; mi1 = mi2 = mi3 = 0; at1 = at2 = at3 = clock = 0;
       continue;
     }
 
-    if (m != playing) { playing = m; mi1 = mi2 = 0; at1 = at2 = clock = 0; }
+    if (m != playing) { playing = m; mi1 = mi2 = mi3 = 0; at1 = at2 = at3 = clock = 0; gSyn.allOff(); }
     if (!ampOn) { digitalWrite(PA, HIGH); delay(6); ampOn = true; }
 
-    // 0 = the gym leader battle, 3 = the victory fanfare. Winning used to play
-    // index 2, which is the WILD BATTLE theme -- so a win sounded like the fight
-    // had started again.
-    const MusicTrack &t = (m == MUS_EXPLORE) ? MUSIC_EXPLORE : MUSIC_TBL[(m == MUS_VICTORY) ? 3 : 0];
+    const TrackRef t = trackFor(m);
     // start whichever channel is due
     if (clock >= at1) {
-      if (mi1 >= t.n1) {                       // loop, or stop a one-shot
-        if (m == MUS_VICTORY) { gMusic = MUS_NONE; continue; }
-        mi1 = 0; at1 = clock;
+      if (mi1 >= t.n1) {                       // loop, or end a play-once tune
+        if (!t.loop) { if (gMusic == m) gMusic = MUS_NONE; playing = MUS_NONE; continue; }
+        mi1 = mi2 = mi3 = 0; at1 = at2 = at3 = clock;   // all voices restart together
       }
-      const MusicNote &n = t.ch1[mi1++];
+      const MusicNote &n = t.c1[mi1++];
       if (n.freq) gSyn.note(0, n.freq, n.duty, n.vol, n.envDir, n.envPeriod, n.ms);
       else gSyn.silence(0);
       at1 = clock + n.ms;
     }
-    if (clock >= at2) {
-      if (mi2 >= t.n2) { mi2 = 0; at2 = clock; }
-      const MusicNote &n = t.ch2[mi2++];
+    if (clock >= at2 && mi2 < t.n2) {
+      const MusicNote &n = t.c2[mi2++];
       if (n.freq) gSyn.note(1, n.freq, n.duty, n.vol, n.envDir, n.envPeriod, n.ms);
       else gSyn.silence(1);
       at2 = clock + n.ms;
     }
+    if (t.dr && clock >= at3 && mi3 < t.nd) {  // drums on the noise voice
+      const MusicNote &n = t.dr[mi3++];
+      if (n.freq) gSyn.noise(n.vol, n.envDir, n.envPeriod, n.ms, n.freq);
+      at3 = clock + n.ms;
+    }
     uint32_t next = (at1 < at2) ? at1 : at2;
+    if (t.dr && mi3 < t.nd && at3 < next) next = at3;
     if (next <= clock) next = clock + 5;
     uint32_t step = next - clock;
     if (step > 60) step = 60;                  // stay responsive to an effect
@@ -266,6 +328,17 @@ static void audioTask(void *) {
 }
 
 void audioMusic(uint8_t id) { gMusic = (id < MUS_COUNT) ? id : (uint8_t)MUS_NONE; }
+
+uint8_t audioMusicNow() { return gMusic; }
+
+void audioSetMusicOn(bool on) {
+  gMusicOn = on;
+  Preferences p;
+  p.begin("tamapoke", false);
+  p.putBool("mus", on);
+  p.end();
+}
+bool audioMusicOn() { return gMusicOn; }
 
 void audioSetVolume(uint8_t v) {
   gVol = v > 10 ? 10 : v;
@@ -294,6 +367,7 @@ void audioBegin() {
   gOn = p.getBool("snd", true);
   gVol = p.getUChar("vol", 7);
   if (gVol > 10) gVol = 7;
+  gMusicOn = p.getBool("mus", true);
   p.end();
 
   gReady = true;

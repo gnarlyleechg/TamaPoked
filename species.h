@@ -18,6 +18,19 @@
 #define UI_BAR_BAD 0xEA87  // #e8503a
 #define UI_WHITE 0xFFFF  // #ffffff
 
+// A8 design system tokens (see the design-system block in TamaPoke.ino)
+#define UI_PAPER     0xFFDD  // #fff8ea card / panel fill
+#define UI_PAPER_2   0xF75A  // #f6e8d0 inset / track
+#define UI_EDGE      0x6A46  // #684834 warm brown outline
+#define UI_EDGE_SOFT 0xC530  // #c4a480 shadows and dividers
+#define UI_TEXT      0x4164  // #462e22 body text on paper
+#define UI_ACCENT    0xF469  // #f28c48 warm orange: titles, selection
+#define UI_BLUE      0x6D3C  // #68a4e2
+#define UI_GREEN     0x6DEE  // #68be70
+#define UI_GOLD      0xF5C9  // #f2ba48
+#define UI_RED       0xEB4B  // #e86858
+#define UI_SAND      0xE696  // #e2d2b6 neutral (BACK)
+
 enum ElementType : uint8_t { TYPE_FUEGO, TYPE_PLANTA, TYPE_AGUA };
 
 enum : int8_t {

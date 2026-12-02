@@ -30,6 +30,9 @@ enum Sfx : uint8_t {
   SFX_ARROW,    // reaction game: target hit
   SFX_SAD,      // reaction game: target missed
   SFX_PURR,     // petting him
+  // A8 (append-only)
+  SFX_COIN,     // coins earned: a bright two-note ching
+  SFX_FIND,     // something discovered: a quick sparkle
   SFX_COUNT
 };
 
@@ -37,9 +40,21 @@ enum Sfx : uint8_t {
 // this is not mixed with the effects -- the task plays the tune a note at a
 // time and hands the voice to any effect that arrives, resuming after. An
 // effect therefore always cuts through, which is what you want anyway.
-// MUS_EXPLORE is an original walking tune (music_explore.h) for exploration trips.
-enum Music : uint8_t { MUS_NONE = 0, MUS_BATTLE, MUS_VICTORY, MUS_EXPLORE, MUS_COUNT };
+// A8: the soundtrack is original (music_original.h, tools/gen_soundtrack.py),
+// plus the exploring tune (music_explore.h). MUS_BATTLE is kept as a name for
+// the trainer theme. Home, evening and the jingles play once and then stop:
+// the room is quiet most of the time on purpose.
+enum Music : uint8_t {
+  MUS_NONE = 0, MUS_BATTLE, MUS_VICTORY, MUS_EXPLORE,
+  MUS_HOME, MUS_EVENING, MUS_WILD, MUS_GYM, MUS_GAME, MUS_EVOLVE, MUS_RARE, MUS_GIFT,
+  MUS_COUNT
+};
 void audioMusic(uint8_t id);
+uint8_t audioMusicNow();   // what is meant to be playing (MUS_NONE once a play-once tune has ended)
+// Music can be off while effects stay on (the settings speaker cycles
+// sound+music -> effects only -> mute). Saved.
+void audioSetMusicOn(bool on);
+bool audioMusicOn();
 
 // 0..10. Stored, and applied as the square wave's amplitude; 0 is silence
 // without disabling the system, which is what a mute expects to do.

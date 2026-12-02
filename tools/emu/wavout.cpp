@@ -11,6 +11,8 @@
 // speaker should be what comes out of this file.
 #include "../../gbsynth.h"
 #include "../../music.h"
+#include "../../music_explore.h"
+#include "../../music_original.h"
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -53,12 +55,55 @@ static uint16_t gbNote(int semitonesAboveC4) {
   return (uint16_t)f;
 }
 
+// One original track (or the exploring tune) through the real synth, with its
+// drum line, `loops` times -- the same scheduling the audio task uses.
+static void playTrack(GbSynth &syn, std::vector<int16_t> &out, const MusicNote *c1, uint16_t n1,
+                      const MusicNote *c2, uint16_t n2, const MusicNote *dr, uint16_t nd, int loops) {
+  for (int l = 0; l < loops; l++) {
+    uint32_t at1 = 0, at2 = 0, at3 = 0, clock = 0;
+    uint16_t i1 = 0, i2 = 0, i3 = 0;
+    while (i1 < n1 || i2 < n2 || (dr && i3 < nd)) {
+      if (i1 < n1 && clock >= at1) { const MusicNote &n = c1[i1++];
+        if (n.freq) syn.note(0, n.freq, n.duty, n.vol, n.envDir, n.envPeriod, n.ms); else syn.silence(0); at1 += n.ms; }
+      if (i2 < n2 && clock >= at2) { const MusicNote &n = c2[i2++];
+        if (n.freq) syn.note(1, n.freq, n.duty, n.vol, n.envDir, n.envPeriod, n.ms); else syn.silence(1); at2 += n.ms; }
+      if (dr && i3 < nd && clock >= at3) { const MusicNote &n = dr[i3++];
+        if (n.freq) syn.noise(n.vol, n.envDir, n.envPeriod, n.ms, n.freq); at3 += n.ms; }
+      uint32_t next = 0xFFFFFFFF;
+      if (i1 < n1 && at1 < next) next = at1;
+      if (i2 < n2 && at2 < next) next = at2;
+      if (dr && i3 < nd && at3 < next) next = at3;
+      if (next == 0xFFFFFFFF) { next = at1 > at2 ? at1 : at2; if (next <= clock) next = clock + 5; }
+      if (next <= clock) next = clock + 5;
+      run(syn, out, next - clock);
+      clock = next;
+    }
+  }
+  run(syn, out, 400);
+}
+
 int wavMain(const char *path, const char *demo) {
   GbSynth syn;
   std::vector<int16_t> out;
   std::string d = demo ? demo : "tour";
 
-  if (d == "duty") {
+  if (d.rfind("orig:", 0) == 0 || d == "explore") {
+    // A8 original soundtrack: --demo orig:<name> (see music_original.h), or explore
+    if (d == "explore") {
+      playTrack(syn, out, MUSIC_EXPLORE.ch1, MUSIC_EXPLORE.n1, MUSIC_EXPLORE.ch2, MUSIC_EXPLORE.n2, nullptr, 0, 2);
+    } else {
+      const std::string want = d.substr(5);
+      bool found = false;
+      for (int i = 0; i < OM_COUNT; i++) {
+        const OrigTrack &t = ORIG_TBL[i];
+        if (want != t.name) continue;
+        printf("playing %s (%s)\n", t.name, t.loop ? "loop x2" : "once");
+        playTrack(syn, out, t.ch1, t.n1, t.ch2, t.n2, t.dr, t.nd, t.loop ? 2 : 1);
+        found = true;
+      }
+      if (!found) { fprintf(stderr, "no original track named %s\n", want.c_str()); return 1; }
+    }
+  } else if (d == "duty") {
     // the four duty cycles on the same note, so the difference is obvious
     for (uint8_t dz = 0; dz < 4; dz++) {
       syn.note(0, gbNote(12), dz, 15, 0, 0, 400);
